@@ -16,6 +16,9 @@ PUBLIC_PATHS = (
     "/developers/alice",
     "/login",
     "/register",
+    "/forgot-password",
+    "/confirm-email",
+    "/reset-password",
 )
 
 # Paint every CSS colour onto a canvas to read it as sRGB, composite translucent layers

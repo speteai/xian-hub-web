@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 import reflex as rx
+from sqlmodel import Session
 
 from contracting_hub.config import get_settings
 from contracting_hub.database import session_scope
 from contracting_hub.models import User, UserRole
+from contracting_hub.services.account_email import request_confirmation
 from contracting_hub.services.auth import (
     AuthServiceError,
     RouteGuardMode,
@@ -137,7 +139,9 @@ class AuthState(rx.State):
         self.clear_post_login_path()
         return rx.redirect(redirect_to, replace=True)
 
-    def submit_registration(self, form_data: dict[str, Any]) -> rx.event.EventSpec | None:
+    def submit_registration(
+        self, form_data: dict[str, Any]
+    ) -> rx.event.EventSpec | list[rx.event.EventSpec] | None:
         """Create a new user account, then authenticate it immediately."""
         self._clear_registration_feedback()
         email = str(form_data.get("email", ""))
@@ -145,7 +149,7 @@ class AuthState(rx.State):
 
         try:
             with session_scope() as session:
-                register_user(
+                user = register_user(
                     session=session,
                     email=email,
                     username=str(form_data.get("username", "")),
@@ -158,6 +162,7 @@ class AuthState(rx.State):
                     email=email,
                     password=password,
                 )
+                mail_requested = _request_first_confirmation(session, user)
         except AuthServiceError as error:
             self._apply_registration_error(error)
             return None
@@ -166,7 +171,10 @@ class AuthState(rx.State):
         self.sync_auth_state()
         redirect_to = self._resolve_post_auth_redirect()
         self.clear_post_login_path()
-        return rx.redirect(redirect_to, replace=True)
+        redirect = rx.redirect(redirect_to, replace=True)
+        if not mail_requested:
+            return redirect
+        return [redirect, rx.toast.success("Check your mail to confirm your address.")]
 
     def logout_current_user(self) -> rx.event.EventSpec:
         """Invalidate the current cookie-backed session and refresh the shell state."""
@@ -272,6 +280,15 @@ class AuthState(rx.State):
         if current_path in {LOGIN_ROUTE, REGISTER_ROUTE}:
             return HOME_ROUTE
         return current_path
+
+
+def _request_first_confirmation(session: Session, user: User) -> bool:
+    """An account without this mail is complete; its owner can ask for the mail later."""
+    try:
+        request_confirmation(session, user)
+    except AuthServiceError:
+        return False
+    return True
 
 
 __all__ = [

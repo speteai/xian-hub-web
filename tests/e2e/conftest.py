@@ -40,6 +40,7 @@ from contracting_hub.services.contract_packages import (
     create_contract_package,
     create_contract_package_release,
 )
+from tests.smtp_server import MailServer, running_mail_server
 
 
 @pytest.fixture(scope="session")
@@ -362,7 +363,16 @@ def _stop_process_group(process: subprocess.Popen[str]) -> None:
 
 
 @pytest.fixture(scope="session")
-def live_server_url(project_root: Path, tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+def mail_server() -> Iterator[MailServer]:
+    """Receive every mail of the live app on this machine."""
+    with running_mail_server() as server:
+        yield server
+
+
+@pytest.fixture(scope="session")
+def live_server_url(
+    project_root: Path, tmp_path_factory: pytest.TempPathFactory, mail_server: MailServer
+) -> Iterator[str]:
     """Launch a real Reflex app against deterministic public catalog data."""
     working_dir = tmp_path_factory.mktemp("e2e_reflex_app")
     database_path = working_dir / "contracting_hub_e2e.db"
@@ -385,6 +395,12 @@ def live_server_url(project_root: Path, tmp_path_factory: pytest.TempPathFactory
             "CONTRACTING_HUB_DB_PATH": str(database_path),
             "CONTRACTING_HUB_INSTANCE_DIR": str(instance_dir),
             "CONTRACTING_HUB_PLAYGROUND_URL": "http://127.0.0.1:3210",
+            "CONTRACTING_HUB_PUBLIC_URL": app_url,
+            "SMTP_HOST": "127.0.0.1",
+            "SMTP_PORT": str(mail_server.port),
+            "SMTP_USERNAME": "",
+            "SMTP_USE_TLS": "false",
+            "CONTACT_EMAIL_FROM": "hub@example.test",
             "REFLEX_DB_URL": sqlite_url_for_path(database_path),
         }
     )

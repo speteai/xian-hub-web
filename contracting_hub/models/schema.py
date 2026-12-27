@@ -24,6 +24,13 @@ class UserStatus(str, Enum):
     DISABLED = "disabled"
 
 
+class EmailTokenPurpose(str, Enum):
+    """What a mailed link allows."""
+
+    CONFIRM = "confirm"
+    RESET = "reset"
+
+
 class PublicationStatus(str, Enum):
     """Shared publish-state values for contracts and versions."""
 
@@ -78,6 +85,7 @@ class User(TimestampedModel, table=True):
     role: UserRole = sqlmodel.Field(default=UserRole.USER, index=True)
     status: UserStatus = sqlmodel.Field(default=UserStatus.ACTIVE, index=True)
     last_login_at: datetime | None = sqlmodel.Field(default=None, index=True)
+    email_confirmed_at: datetime | None = sqlmodel.Field(default=None)
 
     profile: Optional["Profile"] = sqlmodel.Relationship(
         back_populates="user",
@@ -109,6 +117,10 @@ class User(TimestampedModel, table=True):
         back_populates="user",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )
+    email_tokens: list["EmailToken"] = sqlmodel.Relationship(
+        back_populates="user",
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
+    )
     admin_actions: list["AdminAuditLog"] = sqlmodel.Relationship(
         back_populates="admin_user",
         sa_relationship_kwargs={"cascade": "all, delete-orphan"},
@@ -131,6 +143,20 @@ class AuthSession(TimestampedModel, table=True):
     expires_at: datetime = sqlmodel.Field(nullable=False, index=True)
 
     user: User = sqlmodel.Relationship(back_populates="sessions")
+
+
+class EmailToken(TimestampedModel, table=True):
+    """A link mailed to one address of an account. Using it deletes the row."""
+
+    __tablename__ = "email_tokens"
+
+    user_id: int = sqlmodel.Field(foreign_key="users.id", index=True)
+    purpose: EmailTokenPurpose
+    email: str = sqlmodel.Field(max_length=320)
+    token_hash: str = sqlmodel.Field(max_length=64, unique=True, index=True)
+    expires_at: datetime = sqlmodel.Field(nullable=False, index=True)
+
+    user: User = sqlmodel.Relationship(back_populates="email_tokens")
 
 
 class Profile(TimestampedModel, table=True):

@@ -4,12 +4,13 @@ from reflex.model import ModelRegistry
 from sqlmodel import Session, select
 
 from contracting_hub.models import Contract, PublicationStatus, Star, User, UserStatus
-from contracting_hub.services import register_user
+from contracting_hub.services.auth import register_user
 from contracting_hub.services.stars import (
     ContractStarServiceError,
     ContractStarServiceErrorCode,
     toggle_contract_star,
 )
+from tests.accounts import register_confirmed_user
 
 
 def _build_engine() -> sa.Engine:
@@ -48,7 +49,7 @@ def test_toggle_contract_star_adds_and_removes_one_favorite_record() -> None:
     engine = _build_engine()
 
     with Session(engine) as session:
-        user = register_user(
+        user = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
@@ -84,13 +85,13 @@ def test_toggle_contract_star_updates_counts_across_multiple_users() -> None:
     engine = _build_engine()
 
     with Session(engine) as session:
-        alice = register_user(
+        alice = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
             password="correct horse battery staple",
         )
-        bob = register_user(
+        bob = register_confirmed_user(
             session=session,
             email="bob@example.com",
             username="bob",
@@ -135,7 +136,7 @@ def test_toggle_contract_star_rejects_non_public_contracts(status: PublicationSt
     engine = _build_engine()
 
     with Session(engine) as session:
-        user = register_user(
+        user = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
@@ -163,7 +164,7 @@ def test_toggle_contract_star_rejects_missing_contract_and_inactive_users() -> N
     engine = _build_engine()
 
     with Session(engine) as session:
-        user = register_user(
+        user = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
@@ -201,3 +202,21 @@ def test_toggle_contract_star_rejects_missing_contract_and_inactive_users() -> N
     assert missing_contract_error.value.code is ContractStarServiceErrorCode.CONTRACT_NOT_FOUND
     assert disabled_user_error.value.code is ContractStarServiceErrorCode.USER_DISABLED
     assert missing_user_error.value.code is ContractStarServiceErrorCode.USER_NOT_FOUND
+
+
+def test_a_star_needs_a_confirmed_email_address() -> None:
+    with Session(_build_engine()) as session:
+        user = register_user(
+            session=session,
+            email="alice@example.com",
+            username="alice",
+            password="correct horse battery staple",
+        )
+        user_id = user.id
+        _create_contract(session, slug="escrow")
+
+        with pytest.raises(ContractStarServiceError) as refused:
+            toggle_contract_star(session=session, user_id=user_id, contract_slug="escrow")
+
+        assert refused.value.code is ContractStarServiceErrorCode.EMAIL_NOT_CONFIRMED
+        assert session.exec(select(Star)).all() == []

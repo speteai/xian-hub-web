@@ -32,6 +32,9 @@ def _load_pages() -> tuple[tuple[str, object, str, object | None], ...]:
     developer_profile_module = importlib.import_module("contracting_hub.pages.developer_profile")
     login_module = importlib.import_module("contracting_hub.pages.login")
     register_module = importlib.import_module("contracting_hub.pages.register")
+    confirm_email_module = importlib.import_module("contracting_hub.pages.confirm_email")
+    forgot_password_module = importlib.import_module("contracting_hub.pages.forgot_password")
+    reset_password_module = importlib.import_module("contracting_hub.pages.reset_password")
     profile_settings_module = importlib.import_module("contracting_hub.pages.profile_settings")
     admin_contracts_module = importlib.import_module("contracting_hub.admin.contracts_index")
     admin_catalog_operations_module = importlib.import_module(
@@ -83,6 +86,24 @@ def _load_pages() -> tuple[tuple[str, object, str, object | None], ...]:
             register_module.index,
             f"Create account | {meta_module.APP_NAME}",
             register_module.ON_LOAD,
+        ),
+        (
+            confirm_email_module.ROUTE,
+            confirm_email_module.index,
+            f"Confirm your address | {meta_module.APP_NAME}",
+            confirm_email_module.ON_LOAD,
+        ),
+        (
+            forgot_password_module.ROUTE,
+            forgot_password_module.index,
+            f"Forgot your password? | {meta_module.APP_NAME}",
+            forgot_password_module.ON_LOAD,
+        ),
+        (
+            reset_password_module.ROUTE,
+            reset_password_module.index,
+            f"Choose a new password | {meta_module.APP_NAME}",
+            reset_password_module.ON_LOAD,
         ),
         (
             profile_settings_module.ROUTE,
@@ -149,6 +170,10 @@ def _frontend_transformer(routes: tuple[str, ...]):
     return partial(hosting_module.with_catalog, routes=routes)
 
 
+def _report_mail_setup() -> None:
+    importlib.import_module("contracting_hub.services.mail").report_mail_setup()
+
+
 _load_data_layer()
 APP_STYLESHEETS, APP_THEME = _load_theme_config()
 PAGES = _load_pages()
@@ -160,5 +185,6 @@ app = rx.App(
     head_components=[rx.el.link(rel="icon", href="/favicon.svg", type="image/svg+xml")],
     api_transformer=_frontend_transformer(tuple(page[0] for page in PAGES)),
 )
+app.register_lifespan_task(_report_mail_setup)
 for route, component, title, on_load in PAGES:
     app.add_page(component, route=route, title=title, on_load=_finish_loading(on_load))

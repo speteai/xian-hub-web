@@ -10,9 +10,16 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 - The site has a readable dark mode, an account menu and a workspace for
   administrators.
+- An account confirms its email address through a link in a mail, and a
+  forgotten password can be reset the same way. Settings: the `SMTP_*`
+  variables and `CONTACT_EMAIL_FROM` of the main website, and
+  `CONTRACTING_HUB_PUBLIC_URL`.
 
 ### Changed
 
+- Only accounts with a confirmed email address can star and rate. Existing
+  accounts have to confirm as well; their stars and ratings stay. Run
+  `uv run alembic upgrade head` when you update.
 - All pages are redesigned around search, packages and the source of a
   contract.
 - An account accepts 10 failed sign-ins and a connection 20 within 15 minutes.
@@ -32,4 +39,5 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 - Two downloads of one release have the same checksum.
 - An unknown contract version is reported instead of showing the latest one.
 - An unusable version number is explained at its field.
+- Several database upgrades at the same time no longer fail.
 - Pages no longer show the content of the previous one while they load.

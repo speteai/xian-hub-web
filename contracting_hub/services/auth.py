@@ -24,6 +24,7 @@ from contracting_hub.services.login_throttle import (
     ThrottleKey,
 )
 from contracting_hub.utils.dates import coerce_utc_datetime
+from contracting_hub.utils.email_address import is_mailbox
 from contracting_hub.utils.errors import FieldError
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -67,8 +68,10 @@ class AuthServiceErrorCode(StrEnum):
     INSUFFICIENT_ROLE = "insufficient_role"
     INVALID_CREDENTIALS = "invalid_credentials"
     INVALID_EMAIL = "invalid_email"
+    INVALID_LINK = "invalid_link"
     INVALID_PASSWORD = "invalid_password"
     INVALID_USERNAME = "invalid_username"
+    MAIL_UNAVAILABLE = "mail_unavailable"
     TOO_MANY_ATTEMPTS = "too_many_attempts"
 
 
@@ -87,7 +90,7 @@ class AuthServiceError(FieldError[AuthServiceErrorCode]):
 
 def hash_password(password: str) -> str:
     """Return a salted password hash using the stdlib scrypt implementation."""
-    raw_password = _validate_registration_password(password)
+    raw_password = validate_new_password(password)
     salt = secrets.token_bytes(PASSWORD_HASH_SALT_BYTES)
     derived_key = _derive_password_hash(raw_password, salt=salt)
     return "$".join(
@@ -132,10 +135,10 @@ def register_user(
     connection_id: str | None = None,
 ) -> User:
     """Register a new active user account with a one-to-one public profile."""
-    _reserve_connection_attempt(connection_id, now=utc_now())
-    normalized_email = normalize_email(email)
+    reserve_connection_attempt(connection_id, now=utc_now())
+    normalized_email = normalize_new_email(email)
     normalized_username = normalize_username(username)
-    raw_password = _validate_registration_password(password)
+    raw_password = validate_new_password(password)
     normalized_display_name = _normalize_optional_text(display_name)
     repository = AuthRepository(session)
 
@@ -180,7 +183,7 @@ def register_user(
     return user
 
 
-def _reserve_attempt(key: ThrottleKey, *, limit: int, now: datetime) -> None:
+def reserve_attempt(key: ThrottleKey, *, limit: int, now: datetime) -> None:
     minutes = LOGIN_THROTTLE.reserve(key, limit=limit, now=now)
     if minutes is not None:
         raise AuthServiceError(
@@ -190,9 +193,23 @@ def _reserve_attempt(key: ThrottleKey, *, limit: int, now: datetime) -> None:
         )
 
 
-def _reserve_connection_attempt(connection_id: str | None, *, now: datetime) -> None:
+def reserve_connection_attempt(connection_id: str | None, *, now: datetime) -> None:
     if connection_id:
-        _reserve_attempt(("connection", connection_id), limit=MAX_CONNECTION_FAILURES, now=now)
+        reserve_attempt(("connection", connection_id), limit=MAX_CONNECTION_FAILURES, now=now)
+
+
+def check_password(user: User, password: str, *, now: datetime) -> bool:
+    """Compare a password within the limit of failed attempts of the account."""
+    reserve_attempt(("account", user.id), limit=MAX_ACCOUNT_FAILURES, now=now)
+    correct = verify_password(password, user.password_hash)
+    if correct:
+        clear_failed_logins(user)
+    return correct
+
+
+def clear_failed_logins(user: User) -> None:
+    """Forget the failed attempts of an account whose owner is known."""
+    LOGIN_THROTTLE.clear(("account", user.id))
 
 
 def login_user(
@@ -206,22 +223,18 @@ def login_user(
 ) -> AuthenticatedSession:
     """Authenticate a user and persist a new cookie session."""
     normalized_email = normalize_email(email)
-    raw_password = _validate_login_password(password)
+    _validate_login_password(password)
     validated_ttl = _validate_session_ttl(session_ttl)
     issued_at = coerce_utc_datetime(now or utc_now())
-    _reserve_connection_attempt(connection_id, now=issued_at)
+    reserve_connection_attempt(connection_id, now=issued_at)
     repository = AuthRepository(session)
     user = repository.get_user_by_email(normalized_email)
-    if user is not None:
-        _reserve_attempt(("account", user.id), limit=MAX_ACCOUNT_FAILURES, now=issued_at)
-
-    if user is None or not verify_password(raw_password, user.password_hash):
+    if user is None or not check_password(user, password, now=issued_at):
         raise AuthServiceError(
             AuthServiceErrorCode.INVALID_CREDENTIALS,
             "The provided email or password is invalid.",
             field="password",
         )
-    LOGIN_THROTTLE.clear(("account", user.id))
     if connection_id:
         LOGIN_THROTTLE.forgive(("connection", connection_id), now=issued_at)
     if user.status is not UserStatus.ACTIVE:
@@ -400,6 +413,18 @@ def normalize_email(email: str) -> str:
     return normalized_email
 
 
+def normalize_new_email(email: str) -> str:
+    """Normalize an address that will get mail, which has to be exactly one mailbox."""
+    normalized_email = normalize_email(email)
+    if not is_mailbox(normalized_email):
+        raise AuthServiceError(
+            AuthServiceErrorCode.INVALID_EMAIL,
+            "Enter a valid email address.",
+            field="email",
+        )
+    return normalized_email
+
+
 def normalize_username(username: str) -> str:
     """Normalize and validate a public developer username."""
     if not isinstance(username, str):
@@ -465,7 +490,7 @@ def _normalize_optional_text(value: str | None) -> str | None:
     return normalized_value or None
 
 
-def _validate_registration_password(password: str) -> str:
+def validate_new_password(password: str) -> str:
     if not isinstance(password, str):
         raise AuthServiceError(
             AuthServiceErrorCode.INVALID_PASSWORD,
@@ -604,16 +629,22 @@ __all__ = [
     "AuthServiceError",
     "AuthServiceErrorCode",
     "build_session_token_hash",
+    "check_password",
+    "clear_failed_logins",
     "evaluate_route_guard",
     "hash_password",
     "login_user",
     "logout_user",
     "normalize_email",
+    "normalize_new_email",
     "normalize_username",
     "require_admin_user",
     "require_authenticated_user",
     "register_user",
+    "reserve_attempt",
+    "reserve_connection_attempt",
     "require_user_role",
     "resolve_current_user",
+    "validate_new_password",
     "verify_password",
 ]

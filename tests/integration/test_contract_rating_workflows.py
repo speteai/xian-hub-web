@@ -4,12 +4,13 @@ from reflex.model import ModelRegistry
 from sqlmodel import Session, select
 
 from contracting_hub.models import Contract, PublicationStatus, Rating, User, UserStatus
-from contracting_hub.services import register_user
+from contracting_hub.services.auth import register_user
 from contracting_hub.services.ratings import (
     ContractRatingServiceError,
     ContractRatingServiceErrorCode,
     submit_contract_rating,
 )
+from tests.accounts import register_confirmed_user
 
 
 def _build_engine() -> sa.Engine:
@@ -48,7 +49,7 @@ def test_submit_contract_rating_creates_and_updates_a_single_user_rating() -> No
     engine = _build_engine()
 
     with Session(engine) as session:
-        user = register_user(
+        user = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
@@ -98,13 +99,13 @@ def test_submit_contract_rating_recalculates_aggregates_across_multiple_users() 
     engine = _build_engine()
 
     with Session(engine) as session:
-        alice = register_user(
+        alice = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
             password="correct horse battery staple",
         )
-        bob = register_user(
+        bob = register_confirmed_user(
             session=session,
             email="bob@example.com",
             username="bob",
@@ -152,7 +153,7 @@ def test_submit_contract_rating_rejects_non_public_contracts(status: Publication
     engine = _build_engine()
 
     with Session(engine) as session:
-        user = register_user(
+        user = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
@@ -181,13 +182,13 @@ def test_submit_contract_rating_rejects_missing_contract_users_and_invalid_score
     engine = _build_engine()
 
     with Session(engine) as session:
-        active_user = register_user(
+        active_user = register_confirmed_user(
             session=session,
             email="alice@example.com",
             username="alice",
             password="correct horse battery staple",
         )
-        disabled_user = register_user(
+        disabled_user = register_confirmed_user(
             session=session,
             email="bob@example.com",
             username="bob",
@@ -238,3 +239,23 @@ def test_submit_contract_rating_rejects_missing_contract_users_and_invalid_score
     assert disabled_user_error.value.code is ContractRatingServiceErrorCode.USER_DISABLED
     assert missing_user_error.value.code is ContractRatingServiceErrorCode.USER_NOT_FOUND
     assert invalid_score_error.value.code is ContractRatingServiceErrorCode.INVALID_SCORE
+
+
+def test_a_rating_needs_a_confirmed_email_address() -> None:
+    with Session(_build_engine()) as session:
+        user = register_user(
+            session=session,
+            email="alice@example.com",
+            username="alice",
+            password="correct horse battery staple",
+        )
+        user_id = user.id
+        _create_contract(session, slug="escrow")
+
+        with pytest.raises(ContractRatingServiceError) as refused:
+            submit_contract_rating(
+                session=session, user_id=user_id, contract_slug="escrow", score=5
+            )
+
+        assert refused.value.code is ContractRatingServiceErrorCode.EMAIL_NOT_CONFIRMED
+        assert session.exec(select(Rating)).all() == []

@@ -6,7 +6,7 @@ import reflex as rx
 
 from contracting_hub.components.auth_form import auth_field, auth_page
 from contracting_hub.states import AuthState
-from contracting_hub.utils.meta import LOGIN_ROUTE, REGISTER_ROUTE
+from contracting_hub.utils.meta import FORGOT_PASSWORD_ROUTE, LOGIN_ROUTE, REGISTER_ROUTE
 
 ROUTE = LOGIN_ROUTE
 ON_LOAD = AuthState.load_login_page
@@ -30,6 +30,12 @@ def index() -> rx.Component:
             input_type="password",
             autocomplete="current-password",
             error=AuthState.login_password_error,
+        ),
+        rx.link(
+            "Forgot your password?",
+            href=FORGOT_PASSWORD_ROUTE,
+            class_name="hub-text-link hub-small",
+            style={"justifySelf": "start"},
         ),
         form="login",
         title="Welcome back",

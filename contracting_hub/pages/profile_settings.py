@@ -11,17 +11,27 @@ from contracting_hub.components import (
     page_loading_state,
     page_section,
 )
+from contracting_hub.components.auth_form import auth_field
+from contracting_hub.components.email_confirmation import (
+    mail_feedback,
+    mail_missing,
+    send_confirmation,
+)
 from contracting_hub.components.primitives import (
     bound_field,
     link_button,
     message_banner,
     text_area,
 )
-from contracting_hub.states import AuthState, ProfileSettingsState
+from contracting_hub.states import AccountEmailState, AuthState, ProfileSettingsState
 from contracting_hub.utils.meta import PROFILE_SETTINGS_ROUTE
 
 ROUTE = PROFILE_SETTINGS_ROUTE
-ON_LOAD = [AuthState.guard_authenticated_route, ProfileSettingsState.load_page]
+ON_LOAD = [
+    AuthState.guard_authenticated_route,
+    ProfileSettingsState.load_page,
+    AccountEmailState.load_status,
+]
 
 
 def _profile_field(label: str, name: str, **props: object) -> rx.Component:
@@ -101,6 +111,70 @@ def _profile_form() -> rx.Component:
     )
 
 
+def _email_form() -> rx.Component:
+    state = AccountEmailState
+    return rx.form(
+        rx.el.div(
+            auth_field(
+                form="email",
+                label="New email",
+                name="email",
+                input_type="email",
+                autocomplete="email",
+                error=state.change_email_error,
+            ),
+            auth_field(
+                form="email",
+                label="Current password",
+                name="password",
+                input_type="password",
+                autocomplete="current-password",
+                error=state.change_password_error,
+            ),
+            class_name="hub-form-grid",
+        ),
+        rx.el.div(
+            rx.el.button(
+                "Change address",
+                type="submit",
+                class_name="hub-button",
+                disabled=state.mail_pending,
+            ),
+            class_name="hub-row",
+        ),
+        on_submit=state.change_email,
+        class_name="hub-stack",
+        style={"--hub-gap": "1.1rem"},
+        custom_attrs={"data-testid": "change-email-form"},
+    )
+
+
+def _email_section() -> rx.Component:
+    state = AccountEmailState
+    return page_section(
+        rx.el.div(
+            rx.el.h2("Email address", class_name="hub-subtitle"),
+            rx.el.p(
+                rx.el.b(state.current_user_email, style={"overflowWrap": "anywhere"}),
+                rx.cond(state.email_confirmed, " is confirmed.", " is not confirmed yet."),
+                " You log in with it, and others never see it.",
+            ),
+            rx.cond(
+                state.can_send_mail,
+                rx.fragment(
+                    rx.cond(state.awaited_address != "", send_confirmation("")),
+                    mail_feedback(),
+                    _email_form(),
+                ),
+                mail_missing("Until then an address can't be confirmed or changed."),
+            ),
+            class_name="hub-stack",
+            style={"--hub-gap": ".9rem", "justifyItems": "start"},
+        ),
+        custom_attrs={"data-testid": "email-section"},
+    )
+
+
 def index() -> rx.Component:
     """Render the authenticated profile settings page."""
     return app_shell(
@@ -114,7 +188,9 @@ def index() -> rx.Component:
                         test_id="profile-settings-error",
                         action=link_button("Try again", PROFILE_SETTINGS_ROUTE),
                     ),
-                    page_section(_profile_form()),
+                    rx.el.div(
+                        page_section(_profile_form()), _email_section(), class_name="hub-stack"
+                    ),
                 ),
                 page_loading_state(
                     title="Loading profile settings",

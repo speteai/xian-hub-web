@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from contracting_hub.pages import confirm_email, forgot_password, reset_password
 from contracting_hub.pages.login import index as login_index
 from contracting_hub.pages.register import index as register_index
-from contracting_hub.utils.meta import LOGIN_ROUTE, REGISTER_ROUTE
+from contracting_hub.utils.meta import FORGOT_PASSWORD_ROUTE, LOGIN_ROUTE, REGISTER_ROUTE
 
 
 def _rendered_text(node: dict[str, object]) -> list[str]:
@@ -91,3 +92,20 @@ def test_registration_page_renders_form_shell_and_identity_copy() -> None:
     assert "Create your account" in rendered_text
     assert "Username" in rendered_text
     assert "Already registered?" in rendered_text
+
+
+def test_the_pages_behind_the_mails_render_every_state(app_module: dict[str, object]) -> None:
+    for page, texts in {
+        confirm_email: ("Confirm your address", "Address confirmed"),
+        forgot_password: ("Forgot your password?", "send mail yet"),
+        reset_password: ("Choose a new password", "Password changed"),
+    }.items():
+        assert page.ROUTE.lstrip("/") in app_module["app"]._unevaluated_pages
+        rendered = str(page.index().render())
+        assert all(text in rendered for text in texts)
+    for page in (confirm_email, reset_password):
+        assert "t work any more" in str(page.index().render())
+
+
+def test_the_login_page_leads_to_a_new_password() -> None:
+    assert FORGOT_PASSWORD_ROUTE in str(login_index().render())

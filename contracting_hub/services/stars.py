@@ -8,7 +8,7 @@ from enum import StrEnum
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
-from contracting_hub.models import PublicationStatus, Star, UserStatus
+from contracting_hub.models import PublicationStatus, Star, User, UserStatus
 from contracting_hub.repositories import StarRepository
 from contracting_hub.utils.errors import FieldError
 
@@ -33,6 +33,7 @@ class ContractStarServiceErrorCode(StrEnum):
 
     CONTRACT_NOT_FOUND = "contract_not_found"
     CONTRACT_NOT_STARABLE = "contract_not_starable"
+    EMAIL_NOT_CONFIRMED = "email_not_confirmed"
     USER_DISABLED = "user_disabled"
     USER_NOT_FOUND = "user_not_found"
 
@@ -49,22 +50,7 @@ def toggle_contract_star(
 ) -> ContractStarToggleResult:
     """Toggle the current user's favorite state for one public contract."""
     repository = StarRepository(session)
-    user = repository.get_user_by_id(user_id)
-    if user is None:
-        raise ContractStarServiceError(
-            ContractStarServiceErrorCode.USER_NOT_FOUND,
-            f"User {user_id!r} does not exist.",
-            field="user_id",
-            details={"user_id": user_id},
-        )
-    if user.status is not UserStatus.ACTIVE:
-        raise ContractStarServiceError(
-            ContractStarServiceErrorCode.USER_DISABLED,
-            "Only active users can star contracts.",
-            field="user_id",
-            details={"user_id": user_id, "status": user.status.value},
-        )
-
+    user = _require_confirmed_user(repository, user_id)
     contract = repository.get_contract_by_slug(contract_slug)
     if contract is None:
         raise ContractStarServiceError(
@@ -124,6 +110,32 @@ def toggle_contract_star(
 def contract_status_supports_stars(status: PublicationStatus) -> bool:
     """Return whether a contract in the given status accepts favorites."""
     return status in STARABLE_CONTRACT_STATUSES
+
+
+def _require_confirmed_user(repository: StarRepository, user_id: int) -> User:
+    user = repository.get_user_by_id(user_id)
+    if user is None:
+        raise ContractStarServiceError(
+            ContractStarServiceErrorCode.USER_NOT_FOUND,
+            f"User {user_id!r} does not exist.",
+            field="user_id",
+            details={"user_id": user_id},
+        )
+    if user.status is not UserStatus.ACTIVE:
+        raise ContractStarServiceError(
+            ContractStarServiceErrorCode.USER_DISABLED,
+            "Only active users can star contracts.",
+            field="user_id",
+            details={"user_id": user_id, "status": user.status.value},
+        )
+    if user.email_confirmed_at is None:
+        raise ContractStarServiceError(
+            ContractStarServiceErrorCode.EMAIL_NOT_CONFIRMED,
+            "Confirm your email address before you star contracts.",
+            field="user_id",
+            details={"user_id": user_id},
+        )
+    return user
 
 
 def _build_toggle_result(

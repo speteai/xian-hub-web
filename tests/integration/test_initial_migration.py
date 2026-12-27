@@ -1,3 +1,7 @@
+import sqlite3
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -148,3 +152,83 @@ def test_dropping_the_picture_path_keeps_every_profile(tmp_path: Path, monkeypat
         [profile] = connection.exec_driver_sql("SELECT * FROM profiles").mappings()
     assert "avatar_path" not in profile
     assert (profile["user_id"], profile["username"], profile["bio"]) == (1, "alice", "Builds")
+
+
+def _fill_database_before_email_tokens(tmp_path: Path, monkeypatch) -> str:
+    """One account with a session, a star and a rating, as the previous release left them."""
+    database_url = _database_url(tmp_path / "filled.db")
+    monkeypatch.setenv("REFLEX_DB_URL", database_url)
+    get_settings.cache_clear()
+    command.upgrade(_load_alembic_config(), "a3c1e07b52d9")
+    now = "2026-12-24 00:00:00"
+    rows = {
+        "users": {
+            "email": "alice@example.com",
+            "password_hash": "hash",
+            "role": "USER",
+            "status": "ACTIVE",
+        },
+        "auth_sessions": {"user_id": 1, "session_token_hash": "abc", "expires_at": now},
+        "contracts": {
+            "slug": "escrow",
+            "contract_name": "con_escrow",
+            "display_name": "Escrow",
+            "short_summary": "Escrow",
+            "long_description": "Escrow",
+            "status": "PUBLISHED",
+            "featured": False,
+            "tags": "[]",
+        },
+        "stars": {"user_id": 1, "contract_id": 1},
+        "ratings": {"user_id": 1, "contract_id": 1, "score": 5},
+    }
+    with sa.create_engine(database_url).begin() as connection:
+        for table, row in rows.items():
+            values = {"id": 1, "created_at": now, "updated_at": now, **row}
+            names = ", ".join(values)
+            marks = ", ".join(f":{name}" for name in values)
+            connection.execute(sa.text(f"INSERT INTO {table} ({names}) VALUES ({marks})"), values)
+    return database_url
+
+
+def _rows(database_url: str, table: str) -> list[dict[str, object]]:
+    with sa.create_engine(database_url).connect() as connection:
+        return [
+            dict(row) for row in connection.exec_driver_sql(f"SELECT * FROM {table}").mappings()
+        ]
+
+
+def test_existing_accounts_keep_everything_and_start_unconfirmed(
+    tmp_path: Path, monkeypatch
+) -> None:
+    database_url = _fill_database_before_email_tokens(tmp_path, monkeypatch)
+    tables = ("users", "auth_sessions", "contracts", "stars", "ratings")
+    before = {table: _rows(database_url, table) for table in tables}
+
+    command.upgrade(_load_alembic_config(), "head")
+
+    after = {table: _rows(database_url, table) for table in tables}
+    assert after["users"][0].pop("email_confirmed_at") is None
+    assert after == before
+
+
+def test_an_upgrade_waits_for_another_one(project_root: Path, tmp_path: Path, monkeypatch) -> None:
+    database_url = _fill_database_before_email_tokens(tmp_path, monkeypatch)
+
+    # The first upgrade is about to finish when the second one starts.
+    first = sqlite3.connect(tmp_path / "filled.db", isolation_level=None)
+    first.execute("BEGIN IMMEDIATE")
+    first.execute("UPDATE alembic_version SET version_num = 'c5d2f0a94e17'")
+    second = subprocess.Popen(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=project_root,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    time.sleep(3)
+    first.execute("COMMIT")
+    first.close()
+
+    errors = second.communicate()[1]
+    assert second.returncode == 0, errors
+    assert _rows(database_url, "alembic_version") == [{"version_num": "c5d2f0a94e17"}]

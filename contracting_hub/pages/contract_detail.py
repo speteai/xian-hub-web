@@ -16,6 +16,11 @@ from contracting_hub.components import (
     page_loading_state,
     status_badge,
 )
+from contracting_hub.components.email_confirmation import (
+    mail_feedback,
+    mail_missing,
+    send_confirmation,
+)
 from contracting_hub.components.primitives import (
     avatar,
     breadcrumbs,
@@ -25,11 +30,11 @@ from contracting_hub.components.primitives import (
     link_button,
     message_banner,
 )
-from contracting_hub.states import AuthState, ContractDetailState
-from contracting_hub.utils.meta import BROWSE_ROUTE, CONTRACT_DETAIL_ROUTE
+from contracting_hub.states import AccountEmailState, ContractDetailState
+from contracting_hub.utils.meta import BROWSE_ROUTE, CONTRACT_DETAIL_ROUTE, PROFILE_SETTINGS_ROUTE
 
 ROUTE = CONTRACT_DETAIL_ROUTE
-ON_LOAD = [AuthState.sync_auth_state, ContractDetailState.load_page]
+ON_LOAD = [AccountEmailState.load_status, ContractDetailState.load_page]
 
 
 def _status_unless_published(label: rx.Var, color_scheme: rx.Var) -> rx.Component:
@@ -245,10 +250,40 @@ def _login_prompt() -> rx.Component:
     )
 
 
+def _confirmation_hint() -> rx.Component:
+    return rx.el.div(
+        rx.cond(
+            AccountEmailState.can_send_mail,
+            rx.fragment(
+                send_confirmation("Confirm your email address to star and rate. "),
+                rx.link(
+                    "Change address",
+                    href=PROFILE_SETTINGS_ROUTE,
+                    class_name="hub-text-link hub-small",
+                    style={"justifySelf": "start"},
+                ),
+            ),
+            mail_missing("Until then you can't confirm your address, star or rate."),
+        ),
+        class_name="hub-stack",
+        style={"--hub-gap": ".7rem"},
+        custom_attrs={"data-testid": "email-confirmation-hint"},
+    )
+
+
 def _engagement_panel() -> rx.Component:
     state = ContractDetailState
     return rx.el.section(
-        rx.cond(state.is_authenticated, rx.fragment(_star_button(), _rating()), _login_prompt()),
+        rx.cond(
+            state.is_authenticated,
+            rx.cond(
+                AccountEmailState.email_confirmed,
+                rx.fragment(_star_button(), _rating()),
+                _confirmation_hint(),
+            ),
+            _login_prompt(),
+        ),
+        mail_feedback(),
         message_banner(
             state.engagement_success_message,
             tone="success",

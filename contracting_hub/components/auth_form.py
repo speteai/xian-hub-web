@@ -1,4 +1,4 @@
-"""The one layout shared by the login and registration pages."""
+"""The one layout shared by all pages about signing in."""
 
 from __future__ import annotations
 
@@ -38,11 +38,11 @@ def auth_field(
     )
 
 
-def auth_page(
+def auth_card(
     *fields: rx.Component,
     form: str,
     title: str,
-    intro: str,
+    intro: object,
     submit_label: str,
     error: object,
     on_submit: object,
@@ -52,33 +52,49 @@ def auth_page(
 ) -> rx.Component:
     """Render one focused form and the way to the other one."""
     title_id = f"{form}-form-title"
-    return app_shell(
-        rx.box(
-            rx.el.div(
-                seal(),
-                rx.el.h1(title, id=title_id, class_name="hub-page-title"),
-                rx.el.p(intro, class_name="hub-muted"),
-                class_name="hub-stack",
-                style={"--hub-gap": ".9rem"},
-            ),
-            message_banner(error, tone="error"),
-            rx.form(
-                *fields,
-                rx.el.button(submit_label, type="submit", class_name="hub-button primary"),
-                on_submit=on_submit,
-                custom_attrs={"aria-labelledby": title_id, "data-testid": f"{form}-form"},
-            ),
-            rx.el.p(
-                switch_prompt,
-                " ",
-                rx.link(switch_label, href=switch_href, class_name="hub-text-link"),
-                class_name="hub-muted",
-            ),
-            class_name="hub-auth",
-            custom_attrs={"data-testid": f"{form}-page"},
+    return rx.box(
+        _auth_heading(title, intro, title_id=title_id),
+        message_banner(error, tone="error"),
+        rx.form(
+            *fields,
+            rx.el.button(submit_label, type="submit", class_name="hub-button primary"),
+            on_submit=on_submit,
+            custom_attrs={"aria-labelledby": title_id, "data-testid": f"{form}-form"},
         ),
-        section="account",
+        rx.el.p(
+            switch_prompt,
+            " ",
+            rx.link(switch_label, href=switch_href, class_name="hub-text-link"),
+            class_name="hub-muted",
+        ),
+        class_name="hub-auth",
+        custom_attrs={"data-testid": f"{form}-page"},
     )
 
 
-__all__ = ["auth_field", "auth_page"]
+def auth_page(*fields: rx.Component, **card: object) -> rx.Component:
+    """Render a page with nothing but one such form."""
+    return app_shell(auth_card(*fields, **card), section="account")
+
+
+def auth_notice(title: str, body: object, *actions: rx.Component, test_id: str) -> rx.Component:
+    """Say how something about the account ended and where to go next."""
+    return rx.box(
+        _auth_heading(title, body, title_id=f"{test_id}-title"),
+        *actions,
+        class_name="hub-auth",
+        custom_attrs={"data-testid": test_id, "role": "status"},
+    )
+
+
+def _auth_heading(title: str, intro: object, *, title_id: str) -> rx.Component:
+    return rx.el.div(
+        seal(),
+        rx.el.h1(title, id=title_id, class_name="hub-page-title"),
+        rx.el.div(intro, class_name="hub-muted"),
+        class_name="hub-stack",
+        style={"--hub-gap": ".9rem"},
+    )
+
+
+__all__ = ["auth_card", "auth_field", "auth_notice", "auth_page"]

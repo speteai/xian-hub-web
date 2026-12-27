@@ -27,6 +27,7 @@ from contracting_hub.models import (
     Star,
     User,
     UserRole,
+    utc_now,
 )
 from contracting_hub.services.auth import hash_password
 from contracting_hub.services.contract_versions import create_contract_version
@@ -721,6 +722,7 @@ def _seed_demo_users(session: Session) -> tuple[dict[str, User], int, int, list[
                 email=definition.email,
                 password_hash=hash_password(DEFAULT_LOCAL_DEMO_PASSWORD),
                 role=definition.role,
+                email_confirmed_at=utc_now(),  # nobody reads their mail
             )
             user.profile = Profile(
                 username=definition.username,

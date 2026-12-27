@@ -1,5 +1,6 @@
 """Reflex state modules for UI orchestration."""
 
+from contracting_hub.states.account_email import AccountEmailState
 from contracting_hub.states.auth import (
     AUTH_SESSION_COOKIE_NAME,
     POST_LOGIN_PATH_STORAGE_KEY,
@@ -16,6 +17,7 @@ from contracting_hub.states.profile_settings import (
 
 __all__ = [
     "AUTH_SESSION_COOKIE_NAME",
+    "AccountEmailState",
     "BrowseState",
     "ContractDetailState",
     "DeveloperLeaderboardState",

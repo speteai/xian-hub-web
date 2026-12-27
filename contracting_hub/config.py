@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from email.utils import parseaddr
 from functools import lru_cache
 from pathlib import Path
 from typing import Mapping
+from urllib.parse import urlsplit
+
+from contracting_hub.utils.email_address import is_mailbox
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ENV_FILE_NAME = ".env"
@@ -14,6 +18,8 @@ DEFAULT_INSTANCE_DIR_NAME = ".local"
 DEFAULT_SQLITE_FILENAME = "contracting_hub.db"
 DEFAULT_ENVIRONMENT = "development"
 ENVIRONMENTS = (DEFAULT_ENVIRONMENT, "production")
+DEFAULT_PUBLIC_URL = "http://localhost:3000"
+DEFAULT_SMTP_PORT = 587
 DEFAULT_BOOTSTRAP_ADMIN_EMAIL = "admin@contractinghub.local"
 DEFAULT_BOOTSTRAP_ADMIN_USERNAME = "admin"
 DEFAULT_BOOTSTRAP_ADMIN_DISPLAY_NAME = "Local Admin"
@@ -108,6 +114,63 @@ def _database_settings(
 
 
 @dataclass(frozen=True)
+class MailSettings:
+    """The mail account of the hub. The main website reads the same variables."""
+
+    host: str
+    port: int
+    username: str
+    password: str = field(repr=False)
+    use_tls: bool
+    use_ssl: bool
+    sender: str
+
+
+def _read_port(value: str | None) -> int:
+    text = (value or "").strip()
+    port = int(text) if text.isascii() and text.isdigit() else 0
+    return port if 0 < port < 65536 else DEFAULT_SMTP_PORT
+
+
+def _read_flag(value: str | None, *, default: bool) -> bool:
+    """Keep the default for an unknown word, so that a typo cannot turn encryption off."""
+    word = (value or "").strip().lower()
+    if word in {"1", "true", "yes", "on"}:
+        return True
+    return default and word not in {"0", "false", "no", "off"}
+
+
+def _mail_settings(environment: Mapping[str, str]) -> MailSettings:
+    username = environment.get("SMTP_USERNAME", "").strip()
+    return MailSettings(
+        host=environment.get("SMTP_HOST", "").strip(),
+        port=_read_port(environment.get("SMTP_PORT")),
+        username=username,
+        password=environment.get("SMTP_PASSWORD", "").strip(),
+        use_tls=_read_flag(environment.get("SMTP_USE_TLS"), default=True),
+        use_ssl=_read_flag(environment.get("SMTP_USE_SSL"), default=False),
+        sender=" ".join(environment.get("CONTACT_EMAIL_FROM", "").split()) or username,
+    )
+
+
+def _is_site_address(url: str) -> bool:
+    """Return whether a link can start with this: scheme and host, nothing behind them."""
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        _ = parts.port  # urllib validates the port only when it is accessed.
+    except ValueError:
+        return False
+    return (
+        parts.scheme in {"http", "https"}
+        and host is not None
+        and url == f"{parts.scheme}://{parts.netloc}"
+        and "@" not in url
+        and not any(character.isspace() for character in url)
+    )
+
+
+@dataclass(frozen=True)
 class AppSettings:
     """Resolved application settings for the local development environment."""
 
@@ -122,6 +185,8 @@ class AppSettings:
     bootstrap_admin_display_name: str | None
     bootstrap_admin_password_hash: str
     playground_url: str
+    public_url: str
+    mail: MailSettings
     alembic_config_path: Path
     migrations_dir: Path
 
@@ -129,6 +194,30 @@ class AppSettings:
     def uses_sqlite(self) -> bool:
         """Return whether the configured database is SQLite-backed."""
         return self.sqlite_database_path is not None or self.database_url.startswith("sqlite:")
+
+    @property
+    def prints_mail(self) -> bool:
+        """Return whether mails go to the terminal, so that development needs no mail server."""
+        return self.environment == DEFAULT_ENVIRONMENT and not self.mail.host
+
+    @property
+    def mail_problems(self) -> tuple[str, ...]:
+        """Say what keeps the hub from sending mail. Empty when it can."""
+        mail = self.mail
+        server = (
+            (bool(mail.host), "SMTP_HOST is not set"),
+            (
+                not mail.username or bool(mail.password),
+                "SMTP_PASSWORD is needed with SMTP_USERNAME",
+            ),
+            (is_mailbox(parseaddr(mail.sender)[1]), "CONTACT_EMAIL_FROM needs an email address"),
+        )
+        site = (
+            _is_site_address(self.public_url),
+            "CONTRACTING_HUB_PUBLIC_URL needs the address of this site, like https://hub.example",
+        )
+        checks = (site,) if self.prints_mail else (*server, site)
+        return tuple(problem for fine, problem in checks if not fine)
 
     def ensure_local_paths(self) -> None:
         """Create local filesystem directories required by the current settings."""
@@ -184,6 +273,10 @@ def load_settings(
         _read_optional_text(merged_environment.get("CONTRACTING_HUB_PLAYGROUND_URL"))
         or "http://127.0.0.1:3210"
     )
+    public_url = (
+        _read_optional_text(merged_environment.get("CONTRACTING_HUB_PUBLIC_URL"))
+        or (DEFAULT_PUBLIC_URL if environment_name == DEFAULT_ENVIRONMENT else "")
+    ).removesuffix("/")
     database_url, sqlite_database_path = _database_settings(
         merged_environment, project_root=resolved_project_root, instance_dir=instance_dir
     )
@@ -200,6 +293,8 @@ def load_settings(
         bootstrap_admin_display_name=bootstrap_admin_display_name,
         bootstrap_admin_password_hash=bootstrap_admin_password_hash,
         playground_url=playground_url,
+        public_url=public_url,
+        mail=_mail_settings(merged_environment),
         alembic_config_path=resolved_project_root / "alembic.ini",
         migrations_dir=resolved_project_root / "migrations",
     )
@@ -214,6 +309,7 @@ def get_settings() -> AppSettings:
 __all__ = [
     "AppSettings",
     "DEFAULT_ENVIRONMENT",
+    "MailSettings",
     "PROJECT_ROOT",
     "get_settings",
     "load_settings",

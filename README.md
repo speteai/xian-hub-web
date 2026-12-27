@@ -34,6 +34,8 @@ flowchart LR
 - **Playground.** Open the selected version in the
   [playground](https://github.com/xian-technology/xian-playground-web). The source travels
   in the link and is not deployed. No login is needed.
+- **Accounts.** Star and rate contracts after confirming an email address. A forgotten
+  password is reset by mail.
 - **Developers.** Browse authors by their contracts, stars and ratings.
 - **Admin workspace.** Create and edit contracts, publish versions, relate them to each
   other and choose featured content.
@@ -48,6 +50,9 @@ cp .env.example .env
 uv run alembic upgrade head       # create or migrate the database
 uv run reflex run                 # http://localhost:3000
 ```
+
+Mails appear in the terminal until you set a mail server. Open the link from there to
+confirm the address of an account.
 
 Fill the catalog from sibling checkouts. This publishes DEX, NFT, Stable Protocol,
 Nameservice, Staking and XSC-0001 in one transaction, and updates their summaries when you
@@ -108,7 +113,16 @@ route and says how to pin and verify a release.
 | `CONTRACTING_HUB_BOOTSTRAP_ADMIN_*` | optional credentials of a first admin |
 | `CONTRACTING_HUB_PLAYGROUND_URL` | the playground to link to; default `http://127.0.0.1:3210`, where the sibling playground's `npm run serve` listens |
 
-`.env.example` has the full list. A source that is too large for a playground link stays
+| `CONTRACTING_HUB_PUBLIC_URL` | address of this site for the links in mails, such as `https://hub.example.com`; required for mail in production |
+| `SMTP_HOST`, `SMTP_PORT` | mail server; the port is 587 by default |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | mail account, if the server asks for one |
+| `SMTP_USE_TLS` | `true` (default) switches to TLS with STARTTLS and refuses a server without it |
+| `SMTP_USE_SSL` | `true` uses TLS from the start, usually with port 465; default `false` |
+| `CONTACT_EMAIL_FROM` | sender of the mails; default `SMTP_USERNAME` |
+
+The mail variables have the names and meaning of the
+[main website](https://github.com/xian-technology/xian-technology-web), so one mail account
+serves both. `.env.example` has the full list. A source that is too large for a playground link stays
 available as a download. In Python, `load_settings(environ=...)` uses the given mapping
 over the dotenv file; without it, it reads the process environment.
 
@@ -122,7 +136,7 @@ uv run reflex run --env prod --single-port --frontend-port 8001 --backend-port 8
 
 Keep the SQLite database on persistent storage and back it up. A static export alone is
 not a working site; [docs/HOSTING.md](docs/HOSTING.md) explains why, and covers routing,
-storage and sign-in limits.
+storage, mail and sign-in limits.
 
 ## Principles
 
@@ -136,6 +150,8 @@ storage and sign-in limits.
   `xian_vm_v2`.
 - **Own sign-in, no Reflex Enterprise.** Sessions use email, password and secure cookies,
   without an outside identity provider.
+- **Ratings need an address.** The service layer refuses stars and ratings of an account
+  until its email address is confirmed.
 - **Layered code.** `pages/` and `states/` run the UI, `services/` hold the logic,
   `repositories/` the data access, and `integrations/` the outside tools.
 

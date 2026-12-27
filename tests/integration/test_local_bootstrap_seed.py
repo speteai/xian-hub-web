@@ -8,6 +8,7 @@ from contracting_hub.config import load_settings
 from contracting_hub.models import Category, Profile, User, UserRole
 from contracting_hub.services.bootstrap import (
     DEFAULT_CATEGORY_TAXONOMY,
+    seed_demo_catalog_data,
     seed_local_development_data,
 )
 
@@ -60,6 +61,21 @@ def test_seed_local_development_data_creates_categories_and_bootstrap_admin(
     assert stored_users[0].role == UserRole.ADMIN
     assert len(stored_profiles) == 1
     assert stored_profiles[0].username == "admin"
+
+
+def test_only_demo_accounts_start_with_a_confirmed_address(tmp_path: Path) -> None:
+    settings = load_settings(project_root=tmp_path, environ={}, env_file=tmp_path / ".env")
+
+    with Session(_build_engine()) as session:
+        seed_local_development_data(settings=settings, session=session)
+        seed_demo_catalog_data(session=session)
+        confirmed = {
+            user.email: user.email_confirmed_at is not None
+            for user in session.exec(select(User)).all()
+        }
+
+    assert confirmed.pop("admin@contractinghub.local") is False
+    assert confirmed and all(confirmed.values())
 
 
 def test_seed_local_development_data_promotes_existing_bootstrap_user(tmp_path: Path) -> None:

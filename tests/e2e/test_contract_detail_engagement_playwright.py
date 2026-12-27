@@ -3,12 +3,15 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.smtp_server import MailServer, mailed_link
+
 pytestmark = [pytest.mark.playwright, pytest.mark.timeout(120)]
 
 
-def test_contract_detail_inline_engagement_supports_login_prompt_star_and_rating(
+def test_contract_detail_inline_engagement_needs_a_login_and_a_confirmed_address(
     page: Page,
     live_server_url: str,
+    mail_server: MailServer,
 ) -> None:
     page.goto(f"{live_server_url}/contracts/escrow")
 
@@ -33,6 +36,23 @@ def test_contract_detail_inline_engagement_supports_login_prompt_star_and_rating
     register_form.get_by_role("button", name="Create account").click()
 
     expect(page).to_have_url(f"{live_server_url}/contracts/escrow")
+    expect(engagement_panel).to_contain_text("Open the link in the mail to gina@example.com")
+    expect(star_toggle).to_have_count(0)
+
+    link = mailed_link(mail_server.last_to("gina@example.com"))
+    for _ in range(2):  # a mail scanner opens links, but it presses no buttons
+        scanner = page.context.new_page()
+        scanner.goto(link)
+        expect(scanner.locator('[data-testid="confirm-page"]')).to_contain_text("@gina_builder")
+        scanner.close()
+    page.goto(link)
+    page.get_by_role("button", name="Confirm address").click()
+    expect(page.locator('[data-testid="confirm-done"]')).to_be_visible()
+    page.goto(link)
+    page.reload()
+    expect(page.locator('[data-testid="confirm-invalid"]')).to_be_visible()
+
+    page.goto(f"{live_server_url}/contracts/escrow")
     expect(engagement_panel).to_contain_text("Choose a score from 1 to 5.")
 
     star_toggle.click()

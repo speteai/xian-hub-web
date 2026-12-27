@@ -8,6 +8,9 @@ BROWSE_ROUTE = "/browse"
 DEVELOPER_LEADERBOARD_ROUTE = "/developers"
 LOGIN_ROUTE = "/login"
 REGISTER_ROUTE = "/register"
+CONFIRM_EMAIL_ROUTE = "/confirm-email"
+FORGOT_PASSWORD_ROUTE = "/forgot-password"
+RESET_PASSWORD_ROUTE = "/reset-password"
 PROFILE_SETTINGS_ROUTE = "/settings/profile"
 ADMIN_CONTRACTS_ROUTE = "/admin/contracts"
 ADMIN_OPERATIONS_ROUTE = "/admin/operations"
@@ -84,16 +87,19 @@ __all__ = [
     "API_DOCS_ROUTE",
     "APP_NAME",
     "BROWSE_ROUTE",
+    "CONFIRM_EMAIL_ROUTE",
     "CONTRACT_DETAIL_ROUTE",
     "DEVELOPER_PROFILE_ROUTE",
     "DEVELOPER_LEADERBOARD_ROUTE",
     "DOCS_URL",
+    "FORGOT_PASSWORD_ROUTE",
     "GITHUB_URL",
     "HOME_ROUTE",
     "HOME_TITLE",
     "LOGIN_ROUTE",
     "PROFILE_SETTINGS_ROUTE",
     "REGISTER_ROUTE",
+    "RESET_PASSWORD_ROUTE",
     "SITE_URL",
     "build_admin_contract_edit_path",
     "build_admin_contract_relations_path",

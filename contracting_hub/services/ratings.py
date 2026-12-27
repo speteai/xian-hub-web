@@ -8,7 +8,7 @@ from enum import StrEnum
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
-from contracting_hub.models import PublicationStatus, Rating, UserStatus
+from contracting_hub.models import PublicationStatus, Rating, User, UserStatus
 from contracting_hub.repositories import RatingRepository
 from contracting_hub.utils.errors import FieldError
 
@@ -41,6 +41,7 @@ class ContractRatingServiceErrorCode(StrEnum):
     CONTRACT_NOT_RATEABLE = "contract_not_rateable"
     INVALID_NOTE = "invalid_note"
     INVALID_SCORE = "invalid_score"
+    EMAIL_NOT_CONFIRMED = "email_not_confirmed"
     USER_DISABLED = "user_disabled"
     USER_NOT_FOUND = "user_not_found"
 
@@ -59,22 +60,7 @@ def submit_contract_rating(
 ) -> ContractRatingSubmissionResult:
     """Create or update the current user's rating for one public contract."""
     repository = RatingRepository(session)
-    user = repository.get_user_by_id(user_id)
-    if user is None:
-        raise ContractRatingServiceError(
-            ContractRatingServiceErrorCode.USER_NOT_FOUND,
-            f"User {user_id!r} does not exist.",
-            field="user_id",
-            details={"user_id": user_id},
-        )
-    if user.status is not UserStatus.ACTIVE:
-        raise ContractRatingServiceError(
-            ContractRatingServiceErrorCode.USER_DISABLED,
-            "Only active users can rate contracts.",
-            field="user_id",
-            details={"user_id": user_id, "status": user.status.value},
-        )
-
+    user = _require_confirmed_user(repository, user_id)
     contract = repository.get_contract_by_slug(contract_slug)
     if contract is None:
         raise ContractRatingServiceError(
@@ -202,6 +188,32 @@ def normalize_contract_rating_note(note: str | None) -> str | None:
         field="note",
         details={"max_length": MAX_CONTRACT_RATING_NOTE_LENGTH},
     )
+
+
+def _require_confirmed_user(repository: RatingRepository, user_id: int) -> User:
+    user = repository.get_user_by_id(user_id)
+    if user is None:
+        raise ContractRatingServiceError(
+            ContractRatingServiceErrorCode.USER_NOT_FOUND,
+            f"User {user_id!r} does not exist.",
+            field="user_id",
+            details={"user_id": user_id},
+        )
+    if user.status is not UserStatus.ACTIVE:
+        raise ContractRatingServiceError(
+            ContractRatingServiceErrorCode.USER_DISABLED,
+            "Only active users can rate contracts.",
+            field="user_id",
+            details={"user_id": user_id, "status": user.status.value},
+        )
+    if user.email_confirmed_at is None:
+        raise ContractRatingServiceError(
+            ContractRatingServiceErrorCode.EMAIL_NOT_CONFIRMED,
+            "Confirm your email address before you rate contracts.",
+            field="user_id",
+            details={"user_id": user_id},
+        )
+    return user
 
 
 def _build_submission_result(
