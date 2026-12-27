@@ -94,7 +94,8 @@ def test_submit_registration_maps_field_level_service_errors(monkeypatch) -> Non
     state = AuthState(_reflex_internal_init=True)
     _set_route_context(state, "/register")
 
-    def _fake_register_user(**_kwargs):
+    def _fake_register_user(*, connection_id: str, **_kwargs):
+        assert connection_id == "socket-1"
         raise AuthServiceError(
             AuthServiceErrorCode.DUPLICATE_USERNAME,
             "This username is already in use.",
