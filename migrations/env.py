@@ -19,7 +19,8 @@ importlib.import_module("contracting_hub.models")
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # The tests and the local reset migrate inside a running process, which keeps its loggers.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -85,9 +86,14 @@ def run_migrations_online() -> None:
             compare_type=True,
             include_object=include_object,
             render_as_batch=settings.uses_sqlite,
+            transactional_ddl=True,
         )
 
         with context.begin_transaction():
+            if settings.uses_sqlite:
+                # Python opens no transaction for DDL. Taking the write lock before the version
+                # is read makes a second upgrade wait and then find nothing left to do.
+                connection.exec_driver_sql("BEGIN IMMEDIATE")
             context.run_migrations()
 
 
