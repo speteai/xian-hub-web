@@ -49,7 +49,9 @@ single-server SQLite deployment provides.
 ## Sign-In Limits
 
 Within 15 minutes an account accepts 10 failed sign-ins and a connection 20; after that
-the hub refuses without checking the password. The counters live in the backend process,
+the hub refuses without checking the password. Every registration counts towards the 20 of
+its connection. The counters live in the backend process,
 so a restart clears them and several backend processes count separately. Anyone who knows
-an email address can use up its attempts; open sessions stay signed in. Add a per-address
-limit in the reverse proxy.
+an email address can use up its attempts; open sessions stay signed in. Limit the
+new connections per address in the reverse proxy: a page sends all its actions over one
+WebSocket, so a limit on requests does not see them.

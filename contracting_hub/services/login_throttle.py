@@ -1,4 +1,4 @@
-"""Limits on failed sign-ins, kept in the memory of the backend process."""
+"""Limits on failed sign-ins and registrations, kept in the memory of the backend process."""
 
 from __future__ import annotations
 

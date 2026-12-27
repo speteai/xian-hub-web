@@ -16,6 +16,7 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 - All pages are redesigned around search, packages and the source of a
   contract.
 - An account accepts 10 failed sign-ins and a connection 20 within 15 minutes.
+  Registrations count towards the 20 of the connection.
 - Profile pictures are gone, together with `CONTRACTING_HUB_UPLOADS_DIR` and
   the `CONTRACTING_HUB_AVATAR_*` settings. Files that were uploaded can be
   deleted by hand.

@@ -66,7 +66,7 @@ def test_an_account_refuses_guesses_before_checking_the_password(session, passwo
     assert refused.code is AuthServiceErrorCode.TOO_MANY_ATTEMPTS
     assert (refused.field, str(refused)) == (
         "form",
-        "Too many failed sign-ins. Try again in 10 minutes.",
+        "Too many attempts. Try again in 10 minutes.",
     )
     assert len(password_checks) == MAX_ACCOUNT_FAILURES
     # Other accounts are unaffected, and waiting is enough.
@@ -94,11 +94,29 @@ def test_a_connection_is_limited_across_accounts_known_or_not(session, password_
     assert attempt(session, "bob", PASSWORD, connection="other") is None
 
 
+def test_a_connection_is_limited_in_the_accounts_it_registers(session):
+    def register(index, connection):
+        return register_user(
+            session=session,
+            email=f"new{index}@example.com",
+            username=f"new{index}",
+            password=PASSWORD,
+            connection_id=connection,
+        )
+
+    for index in range(MAX_CONNECTION_FAILURES):
+        register(index, "c")
+    with pytest.raises(AuthServiceError) as refused:
+        register("x", "c")
+    assert refused.value.code is AuthServiceErrorCode.TOO_MANY_ATTEMPTS
+    assert register("x", "other").email == "newx@example.com"
+
+
 def test_wait_message_uses_the_singular(session):
     for _ in range(MAX_ACCOUNT_FAILURES):
         attempt(session)
     refused = attempt(session, now=START + ATTEMPT_WINDOW - timedelta(seconds=30))
-    assert str(refused) == "Too many failed sign-ins. Try again in 1 minute."
+    assert str(refused) == "Too many attempts. Try again in 1 minute."
 
 
 def test_the_throttle_keeps_a_bounded_number_of_keys(monkeypatch):

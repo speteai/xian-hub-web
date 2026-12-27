@@ -76,7 +76,7 @@ def test_a_connection_that_guessed_too_often_must_wait_and_others_can_sign_in(
 
     guesser = browser.new_context().new_page()
     guesser.goto(f"{live_server_url}/login")
-    refusal = guesser.get_by_text("Too many failed sign-ins")
+    refusal = guesser.get_by_text("Too many attempts")
     for guess in range(MAX_CONNECTION_FAILURES):
         expect(refusal).to_have_count(0)
         sign_in(guesser, f"unknown{guess}@example.com", "wrong password")

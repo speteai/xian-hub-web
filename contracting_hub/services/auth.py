@@ -129,8 +129,10 @@ def register_user(
     username: str,
     password: str,
     display_name: str | None = None,
+    connection_id: str | None = None,
 ) -> User:
     """Register a new active user account with a one-to-one public profile."""
+    _reserve_connection_attempt(connection_id, now=utc_now())
     normalized_email = normalize_email(email)
     normalized_username = normalize_username(username)
     raw_password = _validate_registration_password(password)
@@ -183,10 +185,14 @@ def _reserve_attempt(key: ThrottleKey, *, limit: int, now: datetime) -> None:
     if minutes is not None:
         raise AuthServiceError(
             AuthServiceErrorCode.TOO_MANY_ATTEMPTS,
-            f"Too many failed sign-ins. Try again in {minutes} "
-            f"{'minute' if minutes == 1 else 'minutes'}.",
+            f"Too many attempts. Try again in {minutes} {'minute' if minutes == 1 else 'minutes'}.",
             field="form",
         )
+
+
+def _reserve_connection_attempt(connection_id: str | None, *, now: datetime) -> None:
+    if connection_id:
+        _reserve_attempt(("connection", connection_id), limit=MAX_CONNECTION_FAILURES, now=now)
 
 
 def login_user(
@@ -203,10 +209,7 @@ def login_user(
     raw_password = _validate_login_password(password)
     validated_ttl = _validate_session_ttl(session_ttl)
     issued_at = coerce_utc_datetime(now or utc_now())
-    if connection_id:
-        _reserve_attempt(
-            ("connection", connection_id), limit=MAX_CONNECTION_FAILURES, now=issued_at
-        )
+    _reserve_connection_attempt(connection_id, now=issued_at)
     repository = AuthRepository(session)
     user = repository.get_user_by_email(normalized_email)
     if user is not None:

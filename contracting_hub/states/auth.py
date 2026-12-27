@@ -151,6 +151,7 @@ class AuthState(rx.State):
                     username=str(form_data.get("username", "")),
                     password=password,
                     display_name=str(form_data.get("display_name", "")).strip() or None,
+                    connection_id=self.router.session.session_id,
                 )
                 authenticated_session = login_user(
                     session=session,
