@@ -6,6 +6,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-28
+
 ### Added
 
 - The site has a readable dark mode, an account menu and a workspace for
