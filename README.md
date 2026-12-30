@@ -71,7 +71,7 @@ uv run python -m contracting_hub.services.contract_imports \
   ../xian-dex/contract-bundle.json
 
 uv run python -m contracting_hub.services.contract_imports \
-  ../xian-contracts/contracts/nameservice/contract-bundle.json \
+  ../xian-contracts/contracts/staking/contract-bundle.json \
   --package-kind standalone
 ```
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect
 from sqlmodel import SQLModel
 
@@ -231,4 +232,5 @@ def test_an_upgrade_waits_for_another_one(project_root: Path, tmp_path: Path, mo
 
     errors = second.communicate()[1]
     assert second.returncode == 0, errors
-    assert _rows(database_url, "alembic_version") == [{"version_num": "c5d2f0a94e17"}]
+    head = ScriptDirectory.from_config(_load_alembic_config()).get_current_head()
+    assert _rows(database_url, "alembic_version") == [{"version_num": head}]

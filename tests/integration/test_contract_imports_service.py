@@ -606,3 +606,48 @@ def test_archive_rechecks_hashes_and_missing_manifest(tmp_path):
         source.source_code += "# unexpected"
         session.flush()
         assert download(session, "staking", "0.1.0") is None
+
+
+@pytest.mark.parametrize("foreign", [False, True])
+def test_upgrade_hands_the_nameservice_to_its_own_repo(tmp_path, monkeypatch, foreign):
+    from alembic import command
+    from alembic.config import Config
+
+    from contracting_hub.config import get_settings
+    from contracting_hub.services.package_catalog import catalog
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    monkeypatch.setenv("CONTRACTING_HUB_DB_URL", url)
+    get_settings.cache_clear()
+    config = Config(str(get_settings().alembic_config_path))
+    command.upgrade(config, "c5d2f0a94e17")
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    payload = json.loads(path.read_text())
+    payload["name"] = "nameservice"
+    if foreign:
+        payload["source"]["repo"] = "https://github.com/somebody/names"
+    payload["contracts"][0]["name"] = "con_nameservice"
+    path.write_text(json.dumps(payload))
+    engine = sa.create_engine(url)
+    with Session(engine) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        old_hash = session.exec(select(ContractVersion)).one().source_hash_sha256
+    command.upgrade(config, "head")
+
+    payload["name"] = "xian-names"
+    payload["source"]["repo"] = "https://github.com/xian-technology/xian-names"
+    payload["version"] = "0.7.0"
+    path.write_text(json.dumps(payload))
+    with Session(engine) as session:
+        if foreign:
+            with pytest.raises(ContractImportError, match="nameservice"):
+                import_contract_bundle_manifest(session=session, manifest_path=path)
+            return
+        assert not catalog(session)
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        contract = session.exec(select(Contract)).one()
+        assert contract.owner_package_slug == "xian-names"
+        assert len(catalog(session)) == 1
+        versions = {v.semantic_version: v for v in session.exec(select(ContractVersion))}
+        assert versions.keys() == {"0.1.0", "0.7.0"}
+        assert versions["0.1.0"].source_hash_sha256 == old_hash

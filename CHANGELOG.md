@@ -9,6 +9,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 ### Added
 
 - The catalog import includes the Reflection Token, marked as a candidate.
+- The catalog import includes Xian DAO and Xian Names. The nameservice moves from the
+  contract library to Xian Names and keeps its versions, stars and ratings.
 
 ### Changed
 

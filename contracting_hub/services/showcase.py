@@ -23,9 +23,13 @@ ENTRIES = {
         "product",
         "Run a collateral-backed stable token with vaults, price feeds and savings.",
     ),
-    "xian-contracts/contracts/nameservice": (
-        "standalone",
-        "Register and renew names and map accounts to primary names.",
+    "xian-names": (
+        "product",
+        "Give accounts readable names, for a year or forever, and sell names in auctions.",
+    ),
+    "xian-dao": (
+        "product",
+        "Hold funds together and decide by vote what happens with them.",
     ),
     "xian-contracts/contracts/staking": (
         "standalone",
