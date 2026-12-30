@@ -5,13 +5,12 @@ from __future__ import annotations
 import reflex as rx
 
 from contracting_hub.components import app_shell
-from contracting_hub.components.primitives import seal
+from contracting_hub.components.primitives import api_docs_link, seal
 from contracting_hub.pages.packages import catalog_results, catalog_search
 from contracting_hub.states import AuthState
 from contracting_hub.states.home import HomeState, Shelf, ShelfRow
 from contracting_hub.states.packages import PackageState
 from contracting_hub.utils.meta import (
-    API_DOCS_ROUTE,
     BROWSE_ROUTE,
     HOME_ROUTE,
     HOME_TAGLINE,
@@ -110,10 +109,9 @@ def _api_panel() -> rx.Component:
         rx.el.div(
             rx.el.h2("Use the catalog from your own tools", class_name="hub-title"),
             rx.el.p("The same releases, sources and hashes as JSON. No account or node needed."),
-            rx.el.a(
+            api_docs_link(
                 "Open the API reference",
                 rx.icon("arrow-right", size=16),
-                href=API_DOCS_ROUTE,
                 class_name="hub-more",
             ),
         ),

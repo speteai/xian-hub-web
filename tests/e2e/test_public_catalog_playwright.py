@@ -148,3 +148,11 @@ def test_hub_api_shares_the_frontend_port(page: Page, live_server_url: str) -> N
     source = page.request.get(pin + "/contracts/con_escrow").json()
     assert source["version"] == "2.0.0"
     assert "settle_release_path" in source["source_code"]
+
+
+@pytest.mark.parametrize("label", ["Open the API reference", "Catalog API"])
+def test_links_to_the_api_reference_open_it(page: Page, live_server_url: str, label: str) -> None:
+    page.goto(live_server_url)
+    page.get_by_role("link", name=label).click()
+    expect(page).to_have_url(f"{live_server_url}/api/v1/docs")
+    expect(page).to_have_title("Xian Hub - Swagger UI")

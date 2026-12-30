@@ -8,6 +8,8 @@ from typing import Literal
 
 import reflex as rx
 
+from contracting_hub.utils.meta import API_DOCS_ROUTE
+
 XIAN_MARK = (
     "M11 0L65.5 0L115 77.5L119.5 76L167 0L222.5 0L152.5 115L153.5 120.5L220.5 224L220.5 248.5"
     "L219 252.5L214 255.5L54.5 310.5L48.5 313.5L48 317.5L51.5 320L140.5 349L141.5 334L143 332.5"
@@ -50,6 +52,11 @@ def link_button(
         class_name="hub-button primary" if primary else "hub-button",
         **props,
     )
+
+
+def api_docs_link(*children: object, **props: object) -> rx.Component:
+    """Link to the API reference, which shares this origin but not the page router."""
+    return rx.el.a(*children, href=API_DOCS_ROUTE, reload_document=True, **props)
 
 
 def copy_event(value: object, message: str) -> list[rx.event.EventSpec]:
@@ -228,6 +235,7 @@ def bound_field(
 
 __all__ = [
     "SUBMIT_ON_CHANGE",
+    "api_docs_link",
     "avatar",
     "bound_field",
     "breadcrumbs",

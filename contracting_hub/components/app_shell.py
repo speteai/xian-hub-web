@@ -6,12 +6,11 @@ from typing import Literal
 
 import reflex as rx
 
-from contracting_hub.components.primitives import avatar, link_button, seal
+from contracting_hub.components.primitives import api_docs_link, avatar, link_button, seal
 from contracting_hub.states import AuthState
 from contracting_hub.utils.meta import (
     ADMIN_CONTRACTS_ROUTE,
     ADMIN_OPERATIONS_ROUTE,
-    API_DOCS_ROUTE,
     APP_NAME,
     BROWSE_ROUTE,
     DEVELOPER_LEADERBOARD_ROUTE,
@@ -175,8 +174,7 @@ def _shell_footer() -> rx.Component:
         rx.el.div(
             rx.el.span("Xian products and smart contracts"),
             rx.el.nav(
-                # The API shares this origin but not this router, so it needs a full page load.
-                rx.el.a("Catalog API", href=API_DOCS_ROUTE),
+                api_docs_link("Catalog API"),
                 *[rx.link(label, href=href, is_external=True) for label, href in EXTERNAL_LINKS],
                 custom_attrs={"aria-label": "Footer"},
             ),
