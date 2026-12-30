@@ -6,6 +6,10 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 ## Unreleased
 
+### Added
+
+- The catalog import includes the Reflection Token, marked as a candidate.
+
 ### Fixed
 
 - The links to the API reference open it instead of a "Page not found" page.
