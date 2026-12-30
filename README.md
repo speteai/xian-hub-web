@@ -55,8 +55,8 @@ Mails appear in the terminal until you set a mail server. Open the link from the
 confirm the address of an account.
 
 Fill the catalog from sibling checkouts. This publishes DEX, NFT, Stable Protocol,
-Nameservice, Staking, Reflection Token and XSC-0001 in one transaction, and updates their
-summaries when you run it again:
+Nameservice, Staking and Reflection Token in one transaction, and updates their summaries
+when you run it again:
 
 ```bash
 uv run python -m contracting_hub.services.showcase ..

@@ -36,10 +36,6 @@ ENTRIES = {
         "Candidate, needs deeper testing: launch a token that shares its transfer fees "
         "with its holders.",
     ),
-    "xian-contracts/contracts/xsc001": (
-        "standard",
-        "Check whether a token implements the XSC-0001 interface.",
-    ),
 }
 
 

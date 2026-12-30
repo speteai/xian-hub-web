@@ -10,6 +10,10 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 - The catalog import includes the Reflection Token, marked as a candidate.
 
+### Changed
+
+- The catalog import no longer includes the XSC001 interface checker.
+
 ### Fixed
 
 - The sitemap uses the address in `CONTRACTING_HUB_PUBLIC_URL` instead of
