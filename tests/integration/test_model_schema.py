@@ -34,9 +34,9 @@ def _build_engine() -> sa.Engine:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    from reflex.model import ModelRegistry
+    from sqlmodel import SQLModel
 
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     return engine
 
 

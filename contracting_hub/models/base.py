@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-import reflex as rx
 import sqlmodel
 
 
@@ -13,11 +12,13 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-class AppModel(rx.Model, table=False):
+class AppModel(sqlmodel.SQLModel):
     """Base model for all application tables."""
 
+    id: int | None = sqlmodel.Field(default=None, primary_key=True)
 
-class TimestampedModel(AppModel, table=False):
+
+class TimestampedModel(AppModel):
     """Mixin for tables that track creation and update times."""
 
     created_at: datetime = sqlmodel.Field(default_factory=utc_now, nullable=False, index=True)

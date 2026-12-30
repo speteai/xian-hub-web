@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session, select
+from sqlmodel import Session, SQLModel, select
 
 from contracting_hub.models import (
     AdminAuditLog,
@@ -35,7 +34,7 @@ def _build_engine() -> sa.Engine:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     return engine
 
 

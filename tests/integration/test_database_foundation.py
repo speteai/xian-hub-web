@@ -6,13 +6,6 @@ from contracting_hub.database import get_engine
 pytestmark = pytest.mark.smoke
 
 
-def test_rxconfig_uses_resolved_database_settings(rxconfig_module: dict[str, object]) -> None:
-    settings = get_settings()
-
-    assert rxconfig_module["config"].db_url == settings.database_url
-    assert settings.env_file.name == ".env"
-
-
 def test_database_engine_enables_sqlite_foreign_keys() -> None:
     settings = get_settings()
     engine = get_engine()

@@ -8,13 +8,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Iterator
 
-import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 from sqlmodel import Session
 
 from contracting_hub.config import AppSettings, get_settings
-from contracting_hub.database import _configure_sqlite_engine
+from contracting_hub.database import engine_for
 from contracting_hub.services.bootstrap import (
     BootstrapSeedReport,
     _format_bootstrap_report,
@@ -48,8 +47,7 @@ def reset_local_development_environment(
 
     with _temporary_settings_environment(resolved_settings):
         _upgrade_database_to_head(resolved_settings)
-        engine = sa.create_engine(resolved_settings.database_url)
-        _configure_sqlite_engine(engine)
+        engine = engine_for(resolved_settings.database_url)
         with Session(engine) as session:
             seed_report = seed_local_development_data(
                 settings=resolved_settings,
@@ -93,7 +91,6 @@ def _temporary_settings_environment(settings: AppSettings) -> Iterator[None]:
         "CONTRACTING_HUB_ENV": settings.environment,
         "CONTRACTING_HUB_INSTANCE_DIR": str(settings.instance_dir),
         "CONTRACTING_HUB_DB_URL": settings.database_url,
-        "REFLEX_DB_URL": settings.database_url,
     }
     previous_values = {key: os.environ.get(key) for key in overrides}
 

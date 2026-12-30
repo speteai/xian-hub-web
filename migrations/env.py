@@ -2,8 +2,8 @@ import importlib
 from logging.config import fileConfig
 
 from alembic import context
-from reflex.model import ModelRegistry
 from sqlalchemy import engine_from_config, pool
+from sqlmodel import SQLModel
 
 from contracting_hub.config import get_settings
 from contracting_hub.services.contract_search import SEARCH_INDEX_SHADOW_TABLE_NAMES
@@ -24,7 +24,7 @@ if config.config_file_name is not None:
 
 # add your model's MetaData object here
 # for 'autogenerate' support
-target_metadata = ModelRegistry.get_metadata()
+target_metadata = SQLModel.metadata
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

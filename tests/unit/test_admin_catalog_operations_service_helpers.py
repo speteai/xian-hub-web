@@ -5,8 +5,7 @@ from datetime import datetime
 
 import pytest
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
 
 import contracting_hub.services.admin_catalog_operations as admin_catalog_operations_module
 from contracting_hub.models import (
@@ -52,7 +51,7 @@ def _build_engine() -> sa.Engine:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     return engine
 
 

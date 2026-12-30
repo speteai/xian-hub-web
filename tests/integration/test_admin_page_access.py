@@ -4,8 +4,7 @@ import pytest
 import sqlalchemy as sa
 from reflex import constants
 from reflex.istate.data import RouterData
-from reflex.model import ModelRegistry
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
 
 from contracting_hub.models import Category, Contract, PublicationStatus, User, UserRole
 from contracting_hub.services.auth import login_user, register_user
@@ -27,7 +26,7 @@ ADMIN_PAGES = [
 @pytest.fixture
 def engine(monkeypatch) -> sa.Engine:
     engine = sa.create_engine("sqlite:///:memory:")
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     for state in ADMIN_PAGES:
         name = state.__module__.rsplit(".", 1)[-1]
         for package in ("states", "services"):

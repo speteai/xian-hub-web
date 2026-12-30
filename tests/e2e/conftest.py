@@ -15,8 +15,7 @@ from urllib.request import urlopen
 
 import pytest
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
 
 from contracting_hub.config import sqlite_url_for_path
 from contracting_hub.models import (
@@ -81,7 +80,7 @@ def _configure_sqlite_engine(engine: sa.Engine) -> None:
 def _build_seed_engine(database_path: Path) -> sa.Engine:
     engine = sa.create_engine(sqlite_url_for_path(database_path))
     _configure_sqlite_engine(engine)
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     return engine
 
 
@@ -401,7 +400,7 @@ def live_server_url(
             "SMTP_USERNAME": "",
             "SMTP_USE_TLS": "false",
             "CONTACT_EMAIL_FROM": "hub@example.test",
-            "REFLEX_DB_URL": sqlite_url_for_path(database_path),
+            "CONTRACTING_HUB_DB_URL": sqlite_url_for_path(database_path),
         }
     )
 

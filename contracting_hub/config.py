@@ -101,7 +101,7 @@ def _normalize_database_url(database_url: str, *, base_dir: Path) -> str:
 def _database_settings(
     environment: Mapping[str, str], *, project_root: Path, instance_dir: Path
 ) -> tuple[str, Path | None]:
-    database_url = environment.get("REFLEX_DB_URL") or environment.get("CONTRACTING_HUB_DB_URL")
+    database_url = environment.get("CONTRACTING_HUB_DB_URL")
     if database_url:
         normalized_url = _normalize_database_url(database_url, base_dir=project_root)
         return normalized_url, _sqlite_path_from_url(normalized_url, base_dir=project_root)

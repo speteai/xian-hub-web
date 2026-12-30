@@ -2,8 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
 
 from contracting_hub.services import auth, login_throttle
 from contracting_hub.services.auth import (
@@ -26,7 +25,7 @@ PASSWORD = "correct horse battery staple"
 @pytest.fixture
 def session():
     engine = sa.create_engine("sqlite:///:memory:")
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     with Session(engine) as session:
         for name in ("alice", "bob"):
             register_user(

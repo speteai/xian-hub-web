@@ -9,8 +9,7 @@ import reflex as rx
 import sqlalchemy as sa
 from reflex import constants
 from reflex.istate.data import RouterData
-from reflex.model import ModelRegistry
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
 
 from contracting_hub.config import get_settings
 from contracting_hub.models import UserRole
@@ -41,7 +40,7 @@ def server(monkeypatch):
 @pytest.fixture
 def session(server, tmp_path, monkeypatch):
     engine = sa.create_engine(f"sqlite:///{tmp_path / 'hub.db'}")
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     for module in ("services.account_email", "states.account_email", "states.auth"):
         monkeypatch.setattr(f"contracting_hub.{module}.session_scope", lambda: Session(engine))
     with Session(engine) as session:

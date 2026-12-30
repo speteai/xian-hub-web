@@ -7,8 +7,7 @@ from datetime import timedelta
 
 import pytest
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session, select
+from sqlmodel import Session, SQLModel, select
 
 from contracting_hub.config import get_settings
 from contracting_hub.models import (
@@ -70,7 +69,7 @@ def server(monkeypatch):
 @pytest.fixture
 def session(server, tmp_path, monkeypatch):
     engine = sa.create_engine(f"sqlite:///{tmp_path / 'hub.db'}")
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     monkeypatch.setattr(account_email, "session_scope", lambda: Session(engine))
     with Session(engine) as session:
         yield session

@@ -7,8 +7,8 @@ from pathlib import Path
 import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
-from reflex.model import ModelRegistry
 from sqlalchemy import inspect
+from sqlmodel import SQLModel
 
 import contracting_hub.models  # noqa: F401
 from contracting_hub.config import get_settings
@@ -76,12 +76,12 @@ def test_initial_migration_matches_model_registry_schema(
     migrated_database_path = tmp_path / "migrated.db"
     direct_database_path = tmp_path / "direct.db"
 
-    monkeypatch.setenv("REFLEX_DB_URL", _database_url(migrated_database_path))
+    monkeypatch.setenv("CONTRACTING_HUB_DB_URL", _database_url(migrated_database_path))
     get_settings.cache_clear()
     command.upgrade(_load_alembic_config(), "head")
 
     direct_engine = sa.create_engine(_database_url(direct_database_path))
-    ModelRegistry.get_metadata().create_all(direct_engine)
+    SQLModel.metadata.create_all(direct_engine)
 
     assert _schema_snapshot(_database_url(migrated_database_path)) == _schema_snapshot(
         _database_url(direct_database_path)
@@ -91,7 +91,7 @@ def test_initial_migration_matches_model_registry_schema(
 def test_initial_migration_downgrades_to_base(tmp_path: Path, monkeypatch) -> None:
     database_path = tmp_path / "downgrade.db"
 
-    monkeypatch.setenv("REFLEX_DB_URL", _database_url(database_path))
+    monkeypatch.setenv("CONTRACTING_HUB_DB_URL", _database_url(database_path))
     get_settings.cache_clear()
     alembic_config = _load_alembic_config()
 
@@ -106,7 +106,7 @@ def test_initial_migration_downgrades_to_base(tmp_path: Path, monkeypatch) -> No
 def test_head_migration_creates_contract_search_index(tmp_path: Path, monkeypatch) -> None:
     database_path = tmp_path / "search.db"
 
-    monkeypatch.setenv("REFLEX_DB_URL", _database_url(database_path))
+    monkeypatch.setenv("CONTRACTING_HUB_DB_URL", _database_url(database_path))
     get_settings.cache_clear()
     command.upgrade(_load_alembic_config(), "head")
 
@@ -128,7 +128,7 @@ def test_head_migration_creates_contract_search_index(tmp_path: Path, monkeypatc
 
 def test_dropping_the_picture_path_keeps_every_profile(tmp_path: Path, monkeypatch) -> None:
     database_url = _database_url(tmp_path / "pictures.db")
-    monkeypatch.setenv("REFLEX_DB_URL", database_url)
+    monkeypatch.setenv("CONTRACTING_HUB_DB_URL", database_url)
     get_settings.cache_clear()
     alembic_config = _load_alembic_config()
     command.upgrade(alembic_config, "72fc0afee321")
@@ -157,7 +157,7 @@ def test_dropping_the_picture_path_keeps_every_profile(tmp_path: Path, monkeypat
 def _fill_database_before_email_tokens(tmp_path: Path, monkeypatch) -> str:
     """One account with a session, a star and a rating, as the previous release left them."""
     database_url = _database_url(tmp_path / "filled.db")
-    monkeypatch.setenv("REFLEX_DB_URL", database_url)
+    monkeypatch.setenv("CONTRACTING_HUB_DB_URL", database_url)
     get_settings.cache_clear()
     command.upgrade(_load_alembic_config(), "a3c1e07b52d9")
     now = "2026-12-24 00:00:00"

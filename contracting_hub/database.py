@@ -4,40 +4,35 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import lru_cache
 
-import reflex as rx
-from sqlalchemy import event
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
 from contracting_hub.config import get_settings
 
 
-def _configure_sqlite_engine(engine: Engine) -> None:
-    """Apply SQLite-specific connection settings once per engine instance."""
-    if engine.dialect.name != "sqlite" or getattr(
-        engine,
-        "_contracting_hub_sqlite_configured",
-        False,
-    ):
-        return
+def _enforce_foreign_keys(dbapi_connection, _connection_record) -> None:
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
 
-    def _set_pragmas(dbapi_connection, _connection_record) -> None:
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
 
-    event.listen(engine, "connect", _set_pragmas)
-    engine._contracting_hub_sqlite_configured = True
+@lru_cache
+def engine_for(database_url: str) -> Engine:
+    """Return the one engine of a database. SQLite checks foreign keys only when it is told to."""
+    engine = create_engine(database_url, pool_pre_ping=True)
+    if engine.dialect.name == "sqlite":
+        event.listen(engine, "connect", _enforce_foreign_keys)
+    return engine
 
 
 def get_engine() -> Engine:
     """Return the configured SQLAlchemy engine."""
     settings = get_settings()
     settings.ensure_local_paths()
-    engine = rx.Model.get_db_engine()
-    _configure_sqlite_engine(engine)
-    return engine
+    return engine_for(settings.database_url)
 
 
 @contextmanager
@@ -47,4 +42,4 @@ def session_scope() -> Iterator[Session]:
         yield session
 
 
-__all__ = ["get_engine", "session_scope"]
+__all__ = ["engine_for", "get_engine", "session_scope"]

@@ -31,21 +31,13 @@ def test_omitted_environment_reads_process_settings(tmp_path, monkeypatch):
         ({"CONTRACTING_HUB_DB_PATH": "data/custom.db"}, None, "data/custom.db"),
         ({"CONTRACTING_HUB_DB_URL": "sqlite:///catalog.db"}, None, "catalog.db"),
         (
-            {"REFLEX_DB_URL": "", "CONTRACTING_HUB_DB_URL": "sqlite:///fallback.db"},
+            {"CONTRACTING_HUB_DB_URL": "", "CONTRACTING_HUB_DB_PATH": "data/fallback.db"},
             None,
-            "fallback.db",
+            "data/fallback.db",
         ),
+        ({"CONTRACTING_HUB_DB_URL": "sqlite:///:memory:"}, "sqlite:///:memory:", None),
         (
-            {
-                "REFLEX_DB_URL": "sqlite:///reflex.db",
-                "CONTRACTING_HUB_DB_URL": "sqlite:///other.db",
-            },
-            None,
-            "reflex.db",
-        ),
-        ({"REFLEX_DB_URL": "sqlite:///:memory:"}, "sqlite:///:memory:", None),
-        (
-            {"REFLEX_DB_URL": "postgresql://localhost/catalog"},
+            {"CONTRACTING_HUB_DB_URL": "postgresql://localhost/catalog"},
             "postgresql://localhost/catalog",
             None,
         ),
@@ -96,7 +88,7 @@ def test_environment_variables_override_dotenv_values(tmp_path: Path) -> None:
         env_file=env_file,
         environ={
             "CONTRACTING_HUB_ENV": "production",
-            "REFLEX_DB_URL": "sqlite:///override.db",
+            "CONTRACTING_HUB_DB_URL": "sqlite:///override.db",
             "CONTRACTING_HUB_BOOTSTRAP_ADMIN_EMAIL": "ops@example.com",
             "CONTRACTING_HUB_BOOTSTRAP_ADMIN_USERNAME": "opsadmin",
             "CONTRACTING_HUB_BOOTSTRAP_ADMIN_DISPLAY_NAME": "Ops Admin",

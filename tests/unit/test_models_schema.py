@@ -1,4 +1,4 @@
-from reflex.model import ModelRegistry
+from sqlmodel import SQLModel
 
 from contracting_hub import models
 
@@ -39,13 +39,13 @@ def test_models_module_exports_full_domain_schema() -> None:
 
 
 def test_model_registry_contains_phase_two_tables() -> None:
-    metadata = ModelRegistry.get_metadata()
+    metadata = SQLModel.metadata
 
     assert EXPECTED_TABLES <= set(metadata.tables)
 
 
 def test_browser_playground_has_no_server_side_target_or_deployment_tables() -> None:
-    metadata = ModelRegistry.get_metadata()
+    metadata = SQLModel.metadata
 
     assert "playground_targets" not in metadata.tables
     assert "deployment_history" not in metadata.tables

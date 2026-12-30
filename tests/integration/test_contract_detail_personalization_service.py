@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session
+from sqlmodel import Session, SQLModel
 
 from contracting_hub.models import Contract, PublicationStatus, Rating, Star
 from contracting_hub.services import register_user
@@ -21,7 +20,7 @@ def _build_engine() -> sa.Engine:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     return engine
 
 

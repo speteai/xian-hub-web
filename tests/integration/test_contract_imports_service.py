@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session, select
+from sqlmodel import Session, SQLModel, select
 
 from contracting_hub.models import Contract, ContractVersion
 from contracting_hub.services import (
@@ -28,7 +27,7 @@ def _build_engine() -> sa.Engine:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     return engine
 
 
@@ -535,7 +534,7 @@ def test_upgrade_hands_off_legacy_nft_without_rewriting_history(tmp_path, monkey
     from contracting_hub.services.package_catalog import catalog, download
 
     url = f"sqlite:///{tmp_path / 'old.db'}"
-    monkeypatch.setenv("REFLEX_DB_URL", url)
+    monkeypatch.setenv("CONTRACTING_HUB_DB_URL", url)
     get_settings.cache_clear()
     config = Config(str(get_settings().alembic_config_path))
     command.upgrade(config, "head")

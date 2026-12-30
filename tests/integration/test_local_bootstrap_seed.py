@@ -1,8 +1,7 @@
 from pathlib import Path
 
 import sqlalchemy as sa
-from reflex.model import ModelRegistry
-from sqlmodel import Session, select
+from sqlmodel import Session, SQLModel, select
 
 from contracting_hub.config import load_settings
 from contracting_hub.models import Category, Profile, User, UserRole
@@ -22,7 +21,7 @@ def _build_engine() -> sa.Engine:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    ModelRegistry.get_metadata().create_all(engine)
+    SQLModel.metadata.create_all(engine)
     return engine
 
 
