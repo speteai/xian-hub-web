@@ -1,12 +1,24 @@
 """The admin workspace and who gets into it."""
 
 import re
+from dataclasses import replace
 
 import pytest
 from fastapi.routing import APIRoute
 from sqlmodel import select
 
-from contracting_hub.models import Category, Contract, ContractRelation, PublicationStatus
+from contracting_hub.models import (
+    Category,
+    Contract,
+    ContractRelation,
+    LintStatus,
+    PublicationStatus,
+)
+from contracting_hub.services.admin_contract_versions import (
+    AdminContractVersionLintFinding,
+    AdminContractVersionPreview,
+)
+from contracting_hub.web import admin as web_admin
 from contracting_hub.web.admin import router
 from tests.integration.conftest import words
 
@@ -83,6 +95,8 @@ def test_contracts_change_their_status_where_the_list_was(admin) -> None:
 
 
 def test_a_contract_grows_from_a_draft_to_a_public_release(admin, catalog_db) -> None:
+    form = admin.get("/admin/contracts/new")
+    assert "Create draft contract" in words(form) and "Contract workspace" not in form.text
     created = admin.post("/admin/contracts/new", data=NEW)
     assert created.url.path == "/admin/contracts/settlement/edit"
     assert 'value="settlement, vault"' in created.text
@@ -119,6 +133,34 @@ def test_a_source_that_fails_the_linter_cannot_be_published(admin) -> None:
     assert re.search(r'value="publish"[^>]* disabled', preview.text)
     assert admin.post(path, data={**broken, "step": "publish"}).status_code == 422
     assert "3.0.0" not in words(admin.get(path), "admin-contract-version-history")
+
+
+def test_a_source_with_a_warning_can_be_published(admin, monkeypatch) -> None:
+    preview = AdminContractVersionPreview(
+        semantic_version="3.0.0",
+        changelog=None,
+        previous_version="2.0.0",
+        has_lint_report=True,
+        lint_status=LintStatus.WARN,
+        lint_summary={"error_count": 0, "warning_count": 1, "info_count": 0},
+        lint_findings=(AdminContractVersionLintFinding("warning", 2, None, "Unused name."),),
+        lint_unavailable_message=None,
+        diff_summary={"has_previous_version": True, "has_changes": False}
+        | {"added_lines": 0, "removed_lines": 0},
+        unified_diff=None,
+        can_publish=True,
+    )
+    path = "/admin/contracts/escrow/versions"
+
+    def show(shown: AdminContractVersionPreview) -> str:
+        monkeypatch.setattr(web_admin, "preview_admin_contract_version", lambda **_: shown)
+        return words(admin.post(path, data={}), "admin-contract-version-editor")
+
+    said = show(preview)
+    assert "Non-blocking lint warnings were detected" in said and "Unused name." in said
+    assert "1 warning" in said and "Versions 2.0.0 and 3.0.0 have the same source." in said
+    missing = replace(preview, has_lint_report=False, lint_unavailable_message="No linter here.")
+    assert "No linter here." in show(missing)
 
 
 def test_details_change_except_the_address(admin) -> None:
@@ -160,7 +202,9 @@ def test_a_refused_contract_keeps_the_form_and_names_the_field(admin, change, fi
 
 def test_relations_are_added_edited_and_removed(admin, catalog_db) -> None:
     path = "/admin/contracts/vault/relations"
-    assert "Companion" in words(admin.get(path), "admin-contract-relation-incoming")
+    workspace = admin.get(path)
+    assert "Companion" in words(workspace, "admin-contract-relation-incoming")
+    assert "(con_escrow) - Published</option>" in workspace.text
     link = {"relation_type": "depends_on", "target_contract_id": "2", "note": "For audits."}
     added = admin.post(path, data=link)
     assert "Relation added." in words(added)

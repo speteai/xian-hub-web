@@ -61,6 +61,8 @@ router = APIRouter()
 
 MAIL_WAIT_SECONDS = 15
 REJECTED = 422
+LOGIN_PAGE = ("login.html", "Log in")
+REGISTER_PAGE = ("register.html", "Create account")
 PROFILE_FIELDS = (
     "username",
     "display_name",
@@ -90,23 +92,18 @@ def _counted_page(request: Request, template: str, **context: object) -> Respons
     return response
 
 
-def _login_page(request: Request, next_path: str | None, **context: object) -> Response:
+def _entry_page(
+    request: Request, page_of: tuple[str, str], next_path: str | None, **context: object
+) -> Response:
+    """Show the way into the site; either form remembers where the visitor was going."""
+    template, title = page_of
     context = {"form": {}, "errors": {}, **context}
-    return _counted_page(
-        request, "login.html", title="Log in", next_path=safe_next(next_path), **context
-    )
-
-
-def _register_page(request: Request, next_path: str | None, **context: object) -> Response:
-    context = {"form": {}, "errors": {}, **context}
-    return _counted_page(
-        request, "register.html", title="Create account", next_path=safe_next(next_path), **context
-    )
+    return _counted_page(request, template, title=title, next_path=safe_next(next_path), **context)
 
 
 @router.get(LOGIN_ROUTE, dependencies=[AnonymousOnly])
 def login_form(request: Request, next: str | None = None) -> Response:
-    return _login_page(request, next)
+    return _entry_page(request, LOGIN_PAGE, next)
 
 
 @router.post(LOGIN_ROUTE)
@@ -123,7 +120,9 @@ def login(request: Request, form: Form, connection_id: ConnectionId) -> Response
             )
     except AuthServiceError as error:
         errors = field_errors(error, "email", "password")
-        return _login_page(request, next_path, form=form, errors=errors, status_code=REJECTED)
+        return _entry_page(
+            request, LOGIN_PAGE, next_path, form=form, errors=errors, status_code=REJECTED
+        )
     response = redirect(safe_next(next_path))
     sign_in(response, signed_in.session_token)
     return response
@@ -131,7 +130,7 @@ def login(request: Request, form: Form, connection_id: ConnectionId) -> Response
 
 @router.get(REGISTER_ROUTE, dependencies=[AnonymousOnly])
 def register_form(request: Request, next: str | None = None) -> Response:
-    return _register_page(request, next)
+    return _entry_page(request, REGISTER_PAGE, next)
 
 
 @router.post(REGISTER_ROUTE)
@@ -153,7 +152,9 @@ def register(request: Request, form: Form, connection_id: ConnectionId) -> Respo
             mailed = _request_first_confirmation(session, user)
     except AuthServiceError as error:
         errors = field_errors(error, "email", "username", "password")
-        return _register_page(request, next_path, form=form, errors=errors, status_code=REJECTED)
+        return _entry_page(
+            request, REGISTER_PAGE, next_path, form=form, errors=errors, status_code=REJECTED
+        )
     news = {"toast": "Check your mail to confirm your address."} if mailed else {}
     response = redirect(safe_next(next_path), **news)
     sign_in(response, signed_in.session_token)

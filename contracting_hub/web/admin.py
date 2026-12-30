@@ -427,7 +427,7 @@ def _versions_page(
 def _preview_summary(preview: AdminContractVersionPreview) -> str:
     """Say what the lint result means for saving this version."""
     if not preview.has_lint_report:
-        return preview.lint_unavailable_message or "The lint report is not available."
+        return preview.lint_unavailable_message or ""
     if preview.lint_status is LintStatus.FAIL:
         return (
             "Blocking lint issues were detected. "

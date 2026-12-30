@@ -41,6 +41,13 @@ def test_registering_signs_in_and_mails_a_link_that_only_the_button_uses(
     assert "Choose a score from 1 to 5." in words(client.get("/contracts/escrow"))
 
 
+def test_every_form_can_be_opened_on_its_own(client) -> None:
+    assert 'name="next" value="/browse"' in client.get("/register?next=/browse").text
+    assert client.get("/forgot-password").status_code == 200
+    waiting = client.get("/reset-password")
+    assert "data-opens-link" in waiting.text and "Choose a new password" in waiting.text
+
+
 def test_a_refused_registration_keeps_what_was_typed_except_the_password(client) -> None:
     answer = client.post("/register", data={**ALICE, "username": "alice", "next": "/developers"})
     assert answer.status_code == 422
@@ -216,6 +223,16 @@ def test_mailing_again_reports_success_a_refusal_and_silence(
     monkeypatch.setattr(account, "MAIL_WAIT_SECONDS", 0.1)
     mail_server.hanging = True
     assert "The mail could not be sent." in again()
+
+
+def test_mailing_again_too_often_is_refused_with_the_reason(
+    client, catalog_db, mail_server
+) -> None:
+    register_user(session=catalog_db, **ALICE)
+    client.post("/login", data=ALICE)
+    for _ in range(4):
+        page = client.post("/account/confirmation-mail", data={"next": "/contracts/escrow"})
+    assert 'data-testid="mail-error"' in page.text and "Too many attempts." in words(page)
 
 
 def test_mailing_again_after_confirming_elsewhere_sends_nothing(erin, mail_server) -> None:
