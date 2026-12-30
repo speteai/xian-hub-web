@@ -14,6 +14,9 @@ CONTRACTING_HUB_ENV=production uv run uvicorn contracting_hub.app:app --port 800
 - There is nothing to build. Templates, styles and fonts are part of the Python package.
 - The proxy needs no WebSocket forwarding. It must pass the `Host` header on, because the
   hub compares it with the origin of a form that an older browser sends.
+- Browsers without cookies are told apart by address. uvicorn reads it from
+  `X-Forwarded-For` when the proxy runs on the same machine; for any other proxy, such as
+  one outside a container, name it with `--forwarded-allow-ips`.
 - Set `CONTRACTING_HUB_ENV=production`. Browsers then send the session cookie over HTTPS
   only, so signing in does not work over plain HTTP.
 - An unknown page, package, contract or developer answers with HTTP 404, and a database
