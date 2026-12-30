@@ -95,7 +95,8 @@
   [hidden] { display: none !important }
 }
 
-@view-transition { navigation: auto }
+/* Without scripts Chrome never ends the transition, and the page under it takes no clicks. */
+@media (scripting: enabled) { @view-transition { navigation: auto } }
 
 html { background: var(--hub-color-canvas); color: var(--hub-color-text); scroll-padding-top: 6rem; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent }
 body { overflow-x: clip; font-family: var(--hub-font-body); line-height: 1.55; -webkit-font-smoothing: antialiased }
