@@ -12,6 +12,7 @@ from starlette.responses import Response
 
 from contracting_hub.api import api
 from contracting_hub.services.mail import report_mail_setup
+from contracting_hub.sitemap import SITEMAP_ROUTE, sitemap
 from contracting_hub.utils.meta import HOME_ROUTE
 from contracting_hub.web import account, admin, public
 from contracting_hub.web.render import STATIC_DIR, STATIC_ROUTE, Assets, message
@@ -29,6 +30,7 @@ async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(lifespan=_lifespan, openapi_url=None)
 app.middleware("http")(protect)
 app.mount("/api/v1", api)
+app.add_route(SITEMAP_ROUTE, sitemap)
 app.mount(STATIC_ROUTE, Assets(directory=STATIC_DIR))
 for area in (public, account, admin):
     for route in area.router.routes:

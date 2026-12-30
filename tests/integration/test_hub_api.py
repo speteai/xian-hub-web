@@ -187,6 +187,7 @@ def _sitemap(client) -> list[str]:
 def test_the_sitemap_lists_every_public_page_and_no_private_one(hub, monkeypatch):
     client, engine = hub
     monkeypatch.setenv("CONTRACTING_HUB_PUBLIC_URL", "https://hub.example.test")
+    get_settings.cache_clear()
     listed = _sitemap(client)
     assert listed[:4] == [
         "https://hub.example.test/",
