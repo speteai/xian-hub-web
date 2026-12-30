@@ -1,0 +1,24 @@
+{# Form and list parts of the admin pages. #}
+
+{# One job on a titled panel. #}
+{% macro section(title, test_id, note="") %}
+<div class="hub-panel hub-stack" style="--hub-gap: 1.1rem" data-testid="{{ test_id }}">
+  <div><h2 class="hub-title">{{ title }}</h2>{% if note %}<p class="hub-muted">{{ note }}</p>{% endif %}</div>
+  {{ caller() }}
+</div>
+{% endmacro %}
+
+{# A row's action that needs no question first. #}
+{% macro row_action(label, action, danger=False) %}
+<form method="post" action="{{ action }}">
+  {% for name, value in kwargs.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button class="hub-button small{{ " danger" if danger }}">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro contract_name(name, href, contract_name, status, featured=False) %}
+<a href="{{ href }}" class="hub-text-link">{{ name }}</a>
+<code class="hub-mono hub-muted">{{ contract_name }}</code>
+{{ ui.badge(*(status | status_badge)) }}
+{% if featured %}{{ ui.badge("Featured") }}{% endif %}
+{% endmacro %}

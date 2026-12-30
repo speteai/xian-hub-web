@@ -1,0 +1,42 @@
+{% extends "admin_contract.html" %}
+{% macro relations(direction, title, rows, empty) %}
+{% call admin.section(title, "admin-contract-relation-" ~ direction) %}
+<div>
+  {% for relation in rows %}
+  <div class="hub-admin-row" data-testid="admin-contract-relation-row-{{ direction }}">
+    <div class="hub-item-main">
+      <div class="hub-row" style="gap: .3rem .75rem">{{ ui.badge(relation.relation_label) }}{{ admin.contract_name(relation.counterpart_display_name, relation.relation_manager_href, relation.counterpart_contract_name, relation.counterpart_status) }}</div>
+      {% if relation.note %}<p class="hub-muted">{{ relation.note }}</p>{% endif %}
+    </div>
+    <div class="hub-actions">
+      {% if direction == "outgoing" %}
+      <a href="{{ path }}?edit={{ relation.relation_id }}#relation-form" class="hub-button small">Edit</a>
+      {{ admin.row_action("Remove", path ~ "/" ~ relation.relation_id ~ "/delete", danger=True) }}
+      {% endif %}
+    </div>
+  </div>
+  {% else %}
+  {{ ui.empty_state("No " ~ direction ~ " relations yet", empty) }}
+  {% endfor %}
+</div>
+{% endcall %}
+{% endmacro %}
+{% block workspace %}
+{% call admin.section("Edit outgoing relation" if editing else "Add outgoing relation", "admin-contract-relation-editor") %}
+{{ ui.banner(flash.relations) }}
+{{ ui.banner(errors.form or flash.relations_error, "error") }}
+<form id="relation-form" method="post" class="hub-stack" style="--hub-gap: 1.1rem" data-testid="admin-contract-relation-form">
+  <div class="hub-form-grid">
+    {{ ui.field("This contract", "relation_type", "relation", value=form.relation_type, error=errors.relation_type, control="select", options=relation_types) }}
+    {{ ui.field("Related contract", "target_contract_id", "relation", value=form.target_contract_id, error=errors.target_contract_id, control="select", options=targets) }}
+  </div>
+  {{ ui.field("Internal note", "note", "relation", value=form.note, error=errors.note, control="textarea", helper="Optional. Only admins see it.", rows="3") }}
+  <div class="hub-row">
+    <button class="hub-button primary"{{ " disabled" if not contract.target_options }}>{{ "Save relation changes" if editing else "Add relation" }}</button>
+    {% if editing %}{{ ui.link_button("Cancel edit", path) }}{% endif %}
+  </div>
+</form>
+{% endcall %}
+{{ relations("outgoing", "From this contract", contract.outgoing_relations, "Add the first one with the form above.") }}
+{{ relations("incoming", "From other contracts", contract.incoming_relations, "No other contract points to this one.") }}
+{% endblock %}

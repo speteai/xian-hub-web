@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% set search_form = "package-search" %}
+
+{% macro search() %}
+<form id="{{ search_form }}" action="{{ HOME_ROUTE }}" autocomplete="off" style="width: 100%; max-width: 40rem">
+  <div class="hub-search">
+    {{ icon("search", 19) }}
+    <input name="query" type="search" placeholder="Try “dex” or “con_pairs”" value="{{ query }}" aria-label="Search packages">
+    <button class="hub-button primary" aria-label="Search">{{ icon("arrow-right", 18) }}<span>Search</span></button>
+  </div>
+</form>
+{% endmacro %}
+
+{% macro release_picture(card) %}
+<a href="{{ card.href }}" class="hub-release">
+  <ol>
+    {% for name in card.contracts[:4] %}
+    <li style="--i: {{ loop.index0 }}"><span>{{ loop.index }}</span><span>{{ name }}</span></li>
+    {% endfor %}
+  </ol>
+  <div class="hub-release-front">
+    <strong>{{ card.title }}</strong>
+    <p>{{ card.summary }}</p>
+    <span class="hub-more">Open release {{ card.version }}{{ icon("arrow-right", 17) }}</span>
+  </div>
+  {{ ui.seal() }}
+</a>
+{% endmacro %}
+
+{% macro package_card(card) %}
+<a href="{{ card.href }}" class="hub-card">
+  <div class="hub-row hub-spread"><span class="hub-chip">{{ card.kind }}</span><span class="hub-mono hub-muted">{{ card.version }}</span></div>
+  <h3>{{ card.title }}</h3>
+  <p>{{ card.summary }}</p>
+  <div class="hub-row" style="gap: .35rem">
+    {% for name in card.contracts[:3] %}<span class="hub-chip mono outline">{{ name }}</span>{% endfor %}
+    {% if card.contracts | length > 3 %}<span class="hub-chip mono">+{{ card.contracts | length - 3 }}</span>{% endif %}
+  </div>
+</a>
+{% endmacro %}
+
+{% block content %}
+<div data-testid="package-catalog">
+  {% if filtered %}
+  <section class="hub-stack" style="--hub-gap: 1.25rem; margin-bottom: 2rem">
+    <h1 class="hub-page-title">Packages</h1>
+    {{ search() }}
+  </section>
+  {% else %}
+  <section class="hub-hero">
+    <div>
+      <h1>{{ HOME_TITLE }}</h1>
+      <p class="hub-lead">{{ HOME_TAGLINE }}</p>
+      {{ search() }}
+    </div>
+    {% if cards %}{{ release_picture(cards[0]) }}{% endif %}
+  </section>
+  {% endif %}
+  <section class="hub-stack" style="--hub-gap: 1.25rem">
+    <div class="hub-toolbar">
+      <div class="hub-row">
+        <h2 class="hub-title">{{ "Results" if filtered else "Packages" }}</h2>
+        {% if filtered %}<a href="{{ HOME_ROUTE }}" class="hub-text-link hub-small">Clear search</a>{% endif %}
+      </div>
+      <fieldset class="hub-segments">
+        <legend class="hub-visually-hidden">Package type</legend>
+        {% for value, label in kinds %}
+        <label><input type="radio" name="kind" value="{{ value }}" form="{{ search_form }}" autocomplete="off" data-submits{{ " checked" if value == kind }}>{{ label }}</label>
+        {% endfor %}
+      </fieldset>
+    </div>
+    {% if cards %}
+    <div class="hub-cards hub-rise">{% for card in cards %}{{ package_card(card) }}{% endfor %}</div>
+    {% elif filtered %}
+    {% call ui.empty_state("No matching packages", "Check the spelling, or search by a contract name such as con_pairs.") %}{{ ui.link_button("Show all packages", HOME_ROUTE) }}{% endcall %}
+    {% else %}
+    {% call ui.empty_state("No packages published yet", "Individual contracts may already be available.") %}{{ ui.link_button("Browse contracts", BROWSE_ROUTE) }}{% endcall %}
+    {% endif %}
+  </section>
+</div>
+{% if shelves %}
+<section class="hub-stack" style="--hub-gap: 1.5rem; margin-top: 1.5rem" data-testid="home-contracts">
+  <div class="hub-toolbar">
+    <h2 class="hub-title">Contracts</h2>
+    <a href="{{ BROWSE_ROUTE }}" class="hub-more">Browse all contracts{{ icon("arrow-right") }}</a>
+  </div>
+  <div class="hub-shelves">
+    {% for shelf in shelves %}
+    <div>
+      <h3 class="hub-subtitle" style="margin-bottom: .8rem">{{ shelf.title }}</h3>
+      {% for row in shelf.rows %}
+      <a href="{{ row.href }}" class="hub-shelf-row"><b>{{ row.name }}</b><span>{{ row.note }}</span><code class="hub-mono hub-muted">{{ row.contract }}</code></a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+<section class="hub-api" style="margin-top: 1.5rem">
+  <div>
+    <h2 class="hub-title">Use the catalog from your own tools</h2>
+    <p>The same releases, sources and hashes as JSON. No account or node needed.</p>
+    <a href="{{ API_DOCS_ROUTE }}" class="hub-more">Open the API reference{{ icon("arrow-right") }}</a>
+  </div>
+  <ul>
+    {% for endpoint, purpose in [
+      ("/api/v1/packages?query=con_pairs", "Find the packages that include a contract"),
+      ("/api/v1/packages/xian-dex", "Read a release with its deployment plan and hashes"),
+      ("/api/v1/packages/xian-dex/releases/{version}/archive", "Download the pinned sources"),
+    ] %}
+    <li><code class="hub-mono">{{ endpoint }}</code><span>{{ purpose }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

@@ -24,7 +24,7 @@ def _login_as_admin(page: Page, live_server_url: str) -> None:
 
     login_form = page.locator('[data-testid="login-form"]')
     expect(login_form).to_be_visible()
-    expect(page).to_have_url(_url_pattern(live_server_url, "/login"))
+    expect(page).to_have_url(f"{live_server_url}/login?next=%2Fadmin%2Fcontracts")
 
     login_form.locator('input[name="email"]').fill(ADMIN_EMAIL)
     login_form.locator('input[name="password"]').fill(ADMIN_PASSWORD)
@@ -42,7 +42,7 @@ def test_non_admin_users_are_redirected_away_from_admin_routes(
 
     login_form = page.locator('[data-testid="login-form"]')
     expect(login_form).to_be_visible()
-    expect(page).to_have_url(_url_pattern(live_server_url, "/login"))
+    expect(page).to_have_url(f"{live_server_url}/login?next=%2Fadmin%2Fcontracts")
 
     page.goto(f"{live_server_url}/register")
 
@@ -113,7 +113,7 @@ def test_admins_can_create_publish_archive_and_manage_relations(
     expect(outgoing_relations).to_contain_text("Initial curator link.")
 
     outgoing_row = page.locator('[data-testid="admin-contract-relation-row-outgoing"]').first
-    outgoing_row.get_by_role("button", name="Edit").click()
+    outgoing_row.get_by_role("link", name="Edit").click()
 
     target_select.select_option(label="Vault (con_vault) - Published")
     relation_form.locator('select[name="relation_type"]').select_option("depends_on")
@@ -142,16 +142,15 @@ def test_admins_can_create_publish_archive_and_manage_relations(
     expect(draft_row).to_have_count(1)
 
     expect(vault_row).to_have_count(1)
-    vault_node = vault_row.element_handle()
-    assert vault_node is not None
     vault_row.get_by_role("button", name="Archive").click()
 
     expect(page.locator('[data-testid="admin-contract-page"]')).to_contain_text(
         "Contract archived while preserving its version history."
     )
 
-    # A status change reorders the list; existing controls must stay with their contract.
-    assert vault_row.evaluate("(row, previous) => row === previous", vault_node)
+    # A status change reorders the list; the controls must stay with their contract.
+    expect(vault_row.get_by_role("button", name="Archive")).to_have_count(0)
+    expect(vault_row.get_by_role("button", name="Publish")).to_be_visible()
 
     page.goto(f"{live_server_url}/browse")
 

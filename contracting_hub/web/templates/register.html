@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+{% call account.card("register", "Create your account", "Star and rate contracts, and get a public developer profile.", "Create account", errors.form, ("Already registered?", "Log in", login_path(next_path))) %}
+<input type="hidden" name="next" value="{{ next_path }}">
+{{ ui.field("Username", "username", "register", value=form.username, error=errors.username, helper="Lowercase letters, numbers or underscores. This is your public name.", type="text", autocomplete="username", required=True) }}
+{{ ui.field("Email", "email", "register", value=form.email, error=errors.email, type="email", autocomplete="email", required=True) }}
+{{ ui.field("Display name (optional)", "display_name", "register", value=form.display_name, type="text", autocomplete="name") }}
+{{ ui.field("Password", "password", "register", error=errors.password, helper="At least 8 characters.", type="password", autocomplete="new-password", required=True) }}
+{% endcall %}
+{% endblock %}

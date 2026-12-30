@@ -1,0 +1,95 @@
+{# Small building blocks shared by every page. Their look lives in static/hub.css. #}
+
+{% macro seal() -%}
+<span class="hub-seal"><svg viewBox="0 0 435 440" aria-hidden="true"><path d="M11 0L65.5 0L115 77.5L119.5 76L167 0L222.5 0L152.5 115L153.5 120.5L220.5 224L220.5 248.5L219 252.5L214 255.5L54.5 310.5L48.5 313.5L48 317.5L51.5 320L140.5 349L141.5 334L143 332.5L185.5 305.5L188.5 305L189.5 365L225.5 377.5L229.5 376.5L229.5 0L276 0L277 204L385 352.5L387.5 354L387.5 190.5L389 189L434.5 189.5L433.5 427.5L385 427.5L382.5 426L278 279L276.5 279L276.5 426L275 427.5L230 427.5L190 414.5L189 440L175.5 439.5L143.5 428L141.5 425L140.5 396.5L18 353.5L3 346.5L0 336L0 290L3.5 280.5L154 228.5L160.5 224.5L159 219.5L119 157L114.5 155.5L71 224L66 229.5L57 231.5L9.5 231L15.5 219L80.5 118L79 109.5Z"/></svg></span>
+{%- endmacro %}
+
+{% macro link_button(label, href, icon_name=None, primary=False, external=False) -%}
+<a href="{{ href }}" class="hub-button{{ ' primary' if primary }}"{{ {"target": "_blank", "rel": "noopener noreferrer"} | attributes if external }}{{ kwargs | attributes }}>
+  {%- if icon_name %}{{ icon(icon_name, 17) }}{% endif %}{{ label }}</a>
+{%- endmacro %}
+
+{% macro copy_button(value, name) -%}
+<button type="button" class="hub-digest" title="{{ value }}" data-action="copy" data-copy="{{ value }}" data-done="{{ name }} copied" aria-label="Copy {{ name }}">{{ value[:12] }}…{{ icon("copy", 13) }}</button>
+{%- endmacro %}
+
+{% macro fact(label) -%}
+<div><dt>{{ label }}</dt><dd>{{ caller() }}</dd></div>
+{%- endmacro %}
+
+{% macro avatar(initials, size="2.1rem") -%}
+<span class="hub-avatar" style="--size: {{ size }}" aria-hidden="true">{{ initials }}</span>
+{%- endmacro %}
+
+{% macro badge(label, tone="") -%}
+<span class="hub-badge {{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{# trail: pairs of label and address; the last step has no address #}
+{% macro breadcrumbs(trail) -%}
+<nav class="hub-crumbs" aria-label="Breadcrumb">
+  {% for label, href in trail %}
+    {% if not loop.first %}{{ icon("chevron-right", 14) }}{% endif %}
+    {% if href %}<a href="{{ href }}">{{ label }}</a>{% else %}{{ label }}{% endif %}
+  {% endfor %}
+</nav>
+{%- endmacro %}
+
+{% macro empty_state(title, body) -%}
+<div class="hub-empty">
+  <h3 class="hub-subtitle">{{ title }}</h3>
+  <p>{{ body }}</p>
+  {{ caller() if caller is defined }}
+</div>
+{%- endmacro %}
+
+{% macro banner(message, tone="success", test_id=None) -%}
+{% if message %}
+<div class="hub-banner{{ ' error' if tone == 'error' }}" role="{{ 'alert' if tone == 'error' else 'status' }}"{% if test_id %} data-testid="{{ test_id }}"{% endif %}>{{ message }}</div>
+{% endif %}
+{%- endmacro %}
+
+{# One labelled control. `form` gives the page its own ids; every other argument becomes an attribute.
+   Lists of options are pairs of value and label. #}
+{% macro field(label, name, form, value="", error="", helper="", control="input", options=()) -%}
+{% set id = form ~ "-" ~ name.replace("_", "-") %}
+{% set described = [id ~ "-helper" if helper, id ~ "-error" if error] | select | join(" ") %}
+{% set attributes = {"id": id, "name": name, "class": "hub-control", "aria-describedby": described or None, "aria-invalid": "true" if error else None} | attributes ~ (kwargs | attributes) %}
+<div class="hub-field">
+  <label for="{{ id }}">{{ label }}</label>
+  {% if control == "textarea" %}
+  <textarea{{ attributes }}>
+{{ value }}</textarea>
+  {% elif control == "select" %}
+  <select{{ attributes }}>{{ option_list(options, value) }}</select>
+  {% else %}
+  <input value="{{ value }}"{{ attributes }}>
+  {% endif %}
+  {% if helper %}<span id="{{ id }}-helper" class="hub-small hub-muted">{{ helper }}</span>{% endif %}
+  {% if error %}<span id="{{ id }}-error" class="hub-field-error" role="alert">{{ error }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro option_list(options, value) -%}
+{% for key, label in options %}<option value="{{ key }}"{{ " selected" if key == value }}>{{ label }}</option>{% endfor %}
+{%- endmacro %}
+
+{# A button that asks first; the answer is a form of its own. #}
+{% macro confirm_button(label, question, action, accept, css="hub-button small danger", fields=None) -%}
+<button type="button" class="{{ css }}" data-action="ask">{{ label }}</button>
+<dialog class="hub-dialog" role="alertdialog" aria-label="{{ question }}">
+  <h2 class="hub-title">{{ question }}</h2>
+  <p>This cannot be undone.</p>
+  <div class="hub-actions">
+    <form method="dialog"><button class="hub-button">Keep it</button></form>
+    <form method="post" action="{{ action }}">
+      {% for name, value in (fields or {}).items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button class="hub-button danger">{{ accept }}</button>
+    </form>
+  </div>
+</dialog>
+{%- endmacro %}
+
+{% macro page_intro(title, intro) -%}
+<div class="hub-stack" style="--hub-gap: .75rem"><h1 class="hub-page-title">{{ title }}</h1><p class="hub-lead">{{ intro }}</p></div>
+{%- endmacro %}

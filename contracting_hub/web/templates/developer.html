@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% macro kpi(label, value, quiet=False) %}
+<div><dt>{{ label }}</dt><dd{% if quiet %} class="quiet"{% endif %}>{{ value }}</dd></div>
+{% endmacro %}
+
+{% block content %}
+{% set name = person.display_name or "@" ~ person.username %}
+<div data-testid="developer-profile-page">
+<div class="hub-stack hub-rise">
+  <div class="hub-stack" style="--hub-gap: 1.25rem" data-testid="developer-profile-overview">
+    {{ ui.breadcrumbs([("Developers", DEVELOPER_LEADERBOARD_ROUTE), (name, None)]) }}
+    <div class="hub-person" style="gap: 1.2rem">
+      {{ ui.avatar(name | initials, "4.5rem") }}
+      <div><h1 class="hub-page-title">{{ name }}</h1><span class="hub-muted">{{ secondary }}</span></div>
+    </div>
+    {% if person.bio %}<p class="hub-lead">{{ person.bio }}</p>{% endif %}
+    {% set links = catalog.author_links(person) %}
+    {% if links | trim %}<div class="hub-row">{{ links }}</div>{% endif %}
+    <dl class="hub-kpis" title="{{ activity(person) }}">
+      {{ kpi("Published contracts", person.published_contract_count) }}
+      {{ kpi("Stars received", person.total_stars_received) }}
+      {{ kpi(stars.detail or "Rating", stars.headline, quiet=stars.empty) }}
+      {{ kpi("Actions, last " ~ person.activity_window_days ~ " days", person.recent_activity_count) }}
+    </dl>
+  </div>
+  <div class="hub-stack" style="--hub-gap: 1rem" data-testid="developer-profile-contracts">
+    <h2 class="hub-title">{{ person.authored_contracts | length | count("public contract") }}</h2>
+    {% if person.authored_contracts %}
+    <div class="hub-list">
+      {% for contract in person.authored_contracts %}
+      {{ catalog.contract_row(contract, contract.semantic_version or "No public version", "Updated " ~ (contract.updated_at | date), "developer-authored-contract-card", status=(contract.status | status_badge)[0]) }}
+      {% endfor %}
+    </div>
+    {% else %}
+    {% call ui.empty_state("Nothing published yet", "Contracts appear here once this developer's first one is public.") %}{{ ui.link_button("Browse contracts", BROWSE_ROUTE) }}{% endcall %}
+    {% endif %}
+  </div>
+</div>
+</div>
+{% endblock %}

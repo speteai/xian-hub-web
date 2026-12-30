@@ -1,0 +1,54 @@
+{# What the pages about accounts share. #}
+
+{% macro heading(title, id) %}
+<div class="hub-stack" style="--hub-gap: .9rem">{{ ui.seal() }}<h1 id="{{ id }}" class="hub-page-title">{{ title }}</h1><div class="hub-muted">{{ caller() }}</div></div>
+{% endmacro %}
+
+{# One focused form and the way to another one. The caller supplies the fields. #}
+{% macro card(form, title, intro, submit, error, switch, action="") %}
+<div class="hub-auth" data-testid="{{ form }}-page">
+  {% call heading(title, form ~ "-form-title") %}{{ intro }}{% endcall %}
+  {{ ui.banner(error, "error") }}
+  <form method="post"{% if action %} action="{{ action }}"{% endif %} aria-labelledby="{{ form }}-form-title" data-testid="{{ form }}-form">
+    {{ caller() }}
+    <button class="hub-button primary">{{ submit }}</button>
+  </form>
+  {% set prompt, label, href = switch %}
+  <p class="hub-muted">{{ prompt }} <a href="{{ href }}" class="hub-text-link">{{ label }}</a></p>
+</div>
+{% endmacro %}
+
+{# How something about the account ended and where to go next. #}
+{% macro notice(title, body, label, href, test_id) %}
+<div class="hub-auth" role="status" data-testid="{{ test_id }}">
+  {% call heading(title, test_id ~ "-title") %}{{ body }}{% endcall %}
+  {{ ui.link_button(label, href, primary=True) }}
+</div>
+{% endmacro %}
+
+{# This hub has no mail account; administrators read what to set. #}
+{% macro mail_missing(consequence, settings, viewer) %}
+<div class="hub-stack hub-small hub-muted" style="--hub-gap: .4rem" data-testid="mail-missing">
+  <p>This hub can't send mail yet. {{ consequence }}</p>
+  {% if viewer and viewer.is_admin %}<p class="hub-mono">Missing: {{ settings.mail_problems | join("; ") }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro terminal_note(settings) %}
+{% if settings.prints_mail %}<p class="hub-small hub-muted">Development server: mails appear in its terminal.</p>{% endif %}
+{% endmacro %}
+
+{# Name the address that waits for its confirmation and mail the link again. #}
+{% macro send_confirmation(purpose, email, page_path, settings) %}
+<p class="hub-small hub-muted">{{ purpose }}{{ "Open the link in the mail to " if email.link_sent else "We send a link to " }}<b style="overflow-wrap: anywhere">{{ email.awaited_address }}</b>{{ ", then reload this page." if email.link_sent else "." }}</p>
+<form method="post" action="/account/confirmation-mail">
+  <input type="hidden" name="next" value="{{ page_path }}">
+  <button class="hub-button" data-busy="Sending…" data-testid="send-confirmation">{{ "Send again" if email.link_sent else "Send link" }}</button>
+</form>
+{{ terminal_note(settings) }}
+{% endmacro %}
+
+{% macro mail_feedback(flash) %}
+{{ ui.banner(flash.mail, test_id="mail-success") }}
+{{ ui.banner(flash.mail_error, "error", "mail-error") }}
+{% endmacro %}

@@ -2,11 +2,10 @@ import pytest
 import sqlalchemy as sa
 from sqlmodel import Session, SQLModel, select
 
-from contracting_hub.models import Profile, User, UserStatus
+from contracting_hub.models import Profile, User
 from contracting_hub.services.auth import (
     hash_password,
     login_user,
-    logout_user,
     register_user,
     resolve_current_user,
 )
@@ -15,7 +14,6 @@ from contracting_hub.services.profiles import (
     ProfileServiceErrorCode,
     update_profile,
 )
-from contracting_hub.states import ProfileSettingsState
 
 
 def _build_engine() -> sa.Engine:
@@ -75,35 +73,6 @@ def test_update_profile_normalizes_fields_and_keeps_auth_session_valid() -> None
     assert resolved_user.id == user.id
     assert resolved_user.profile is not None
     assert resolved_user.profile.username == "alice_new"
-
-
-@pytest.mark.parametrize("ended", ["signed out elsewhere", "account disabled"])
-def test_open_settings_page_cannot_edit_after_the_session_ended(monkeypatch, ended) -> None:
-    engine = _build_engine()
-    monkeypatch.setattr(
-        "contracting_hub.states.profile_settings.session_scope", lambda: Session(engine)
-    )
-    state = ProfileSettingsState(_reflex_internal_init=True)
-    with Session(engine) as session:
-        user = register_user(
-            session=session, email="alice@example.com", username="alice", password="long enough"
-        )
-        login = login_user(session=session, email="alice@example.com", password="long enough")
-        state.auth_session_token = login.session_token
-        state.load_page()
-        assert state.current_username == "alice"
-        if ended == "account disabled":
-            user.status = UserStatus.DISABLED
-            session.commit()
-        else:
-            logout_user(session=session, session_token=login.session_token)
-
-    state.submit_profile({"username": "mallory"})
-
-    assert state.profile_form_error == "Authentication is required to update your profile."
-    with Session(engine) as session:
-        profile = session.exec(select(Profile)).one()
-    assert profile.username == "alice"
 
 
 def test_update_profile_creates_missing_profile_rows_for_existing_users() -> None:

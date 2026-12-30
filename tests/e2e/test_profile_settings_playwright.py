@@ -12,12 +12,8 @@ def test_authenticated_users_can_manage_profile_settings(
     page: Page,
     live_server_url: str,
 ) -> None:
-    # Reflex reports a script error in the page to the server instead of raising it.
-    messages: list[str] = []
-    page.on(
-        "websocket",
-        lambda socket: socket.on("framesent", lambda frame: messages.append(str(frame))),
-    )
+    script_errors: list[str] = []
+    page.on("pageerror", lambda error: script_errors.append(str(error)))
     page.goto(f"{live_server_url}/register")
 
     register_form = page.locator('[data-testid="register-form"]')
@@ -36,7 +32,7 @@ def test_authenticated_users_can_manage_profile_settings(
     profile_form = page.locator('[data-testid="profile-settings-form"]')
     profile_page = page.locator('[data-testid="profile-settings-page"]')
     session_navigation = page.locator('[data-testid="session-navigation"]')
-    settings_url = f"{live_server_url}{PROFILE_SETTINGS_ROUTE}/"
+    settings_url = f"{live_server_url}{PROFILE_SETTINGS_ROUTE}"
 
     expect(profile_form).to_be_visible()
     expect(page.locator('[data-testid="playground-target-form"]')).to_have_count(0)
@@ -59,4 +55,4 @@ def test_authenticated_users_can_manage_profile_settings(
     page.keyboard.press("Escape")
 
     expect(profile_page.locator('input[type="file"]')).to_have_count(0)
-    assert [sent for sent in messages if "handle_frontend_exception" in sent] == []
+    assert script_errors == []

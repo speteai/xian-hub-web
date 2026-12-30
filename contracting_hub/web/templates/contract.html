@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+
+{% macro unless_published(status) %}
+{% set label, tone = status | status_badge %}
+{% if label != "Published" %}{{ ui.badge(label, tone) }}{% endif %}
+{% endmacro %}
+
+{% macro labels(names) %}
+<span class="hub-row" style="gap: .3rem; justify-content: flex-end">{% for name in names %}{{ ui.badge(name) }}{% endfor %}</span>
+{% endmacro %}
+
+{% macro related(title, relations) %}
+{% if relations %}
+<section>
+  <h2 class="hub-subtitle" style="margin-bottom: .7rem">{{ title }}</h2>
+  <div class="hub-list">
+    {% for other in relations %}
+    <div class="hub-item">
+      <div class="hub-item-main">
+        <div class="hub-row"><a href="{{ build_contract_detail_path(other.slug) }}" class="hub-item-link">{{ other.display_name }}</a><code class="hub-mono hub-muted">{{ other.contract_name }}</code></div>
+        <p class="hub-muted">{{ other.short_summary }}</p>
+      </div>
+      <div class="hub-item-side">{{ ui.badge(other.relation_label) }}<span class="hub-mono hub-muted">{{ other.latest_version_label }}</span></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endmacro %}
+
+{% set version = contract.selected_version or "No published version" %}
+{% set lint = contract.selected_version_lint %}
+{% set diff = contract.selected_version_diff %}
+
+{% block content %}
+<div data-testid="contract-detail-page">
+<div class="hub-stack">
+  <header class="hub-stack" style="--hub-gap: .9rem" data-testid="contract-detail-header">
+    {{ ui.breadcrumbs([("Contracts", BROWSE_ROUTE), (contract.display_name, None)]) }}
+    <div class="hub-row">
+      <h1 class="hub-page-title">{{ contract.display_name }}</h1>
+      <code class="hub-chip mono">{{ contract.contract_name }}</code>
+      {{ unless_published(contract.contract_status) }}
+      {% if contract.featured %}{{ ui.badge("Featured") }}{% endif %}
+    </div>
+    <p class="hub-lead">{{ contract.short_summary }}</p>
+    {% if contract.long_description != contract.short_summary %}
+    <p style="max-width: 46rem; white-space: pre-wrap">{{ contract.long_description }}</p>
+    {% endif %}
+    <div class="hub-meta">
+      <span>Version <b class="hub-mono">{{ version }}</b>{{ unless_published(contract.selected_version_status) }}</span>
+      <span>Published {{ contract.selected_version_published_at | date }}</span>
+      <span>{{ icon("star", 15) }}{{ contract.star_count | count("total star") }}</span>
+      <span>{{ rating(contract.average_rating, contract.rating_count) }}</span>
+    </div>
+  </header>
+  <div class="hub-detail">
+    <div style="min-width: 0">
+      <div class="hub-tabs" role="tablist" aria-label="About this version">
+        {% for id, label in [("source", "Source"), ("changes", "Changes"), ("lint", "Lint"), ("versions", "Versions"), ("related", "Related")] %}
+        <a role="tab" id="tab-{{ id }}" href="#{{ id }}" aria-controls="{{ id }}" aria-selected="{{ "true" if loop.first else "false" }}"><span>{{ label }}</span></a>
+        {% endfor %}
+      </div>
+      <div class="hub-panels">
+        <div id="source" role="tabpanel" aria-labelledby="tab-source"><div data-testid="contract-source-viewer">
+          {% if contract.selected_version_source_code %}
+          {% set summary %}<span class="hub-mono">{{ version }}</span><span>{{ contract.selected_version_source_code.splitlines() | length | count("line") }}</span>{% endset %}
+          {% call catalog.code_panel(contract.selected_version_source_code, "python", summary, id="source-code") %}
+          <button type="button" class="hub-button" data-action="copy" data-copy-from="source-code" data-done="Source copied">{{ icon("copy", 15) }}Copy code</button>
+          <a class="hub-button" href="{{ source_href }}" download>{{ icon("download", 15) }}Download .py</a>
+          {% endcall %}
+          {% else %}
+          {{ ui.empty_state("Source unavailable", "The selected public version does not currently expose a source snapshot.") }}
+          {% endif %}
+        </div></div>
+        <div id="changes" role="tabpanel" aria-labelledby="tab-changes"><div data-testid="contract-version-diff-viewer">
+          {{ catalog.diff_viewer(version, diff.from_version, diff.has_previous_version, diff.added_lines, diff.removed_lines, diff.unified_diff if diff.has_changes) }}
+        </div></div>
+        <div id="lint" role="tabpanel" aria-labelledby="tab-lint"><div data-testid="contract-lint-results-panel">
+          {% if lint.has_report %}
+          {{ catalog.lint_panel(lint.status, lint_summary(lint.status, lint.issue_count), lint, lint.findings) }}
+          {% else %}
+          {{ ui.empty_state("Lint report unavailable", "This version has no stored lint results. Review its source before you reuse it.") }}
+          {% endif %}
+        </div></div>
+        <div id="versions" role="tabpanel" aria-labelledby="tab-versions"><div class="hub-versions" data-testid="contract-version-history">
+          <nav aria-label="Public versions">
+            {% for other in contract.available_versions %}
+            <a href="{{ build_contract_detail_path(contract.slug, semantic_version=None if other.is_latest_public else other.semantic_version) }}#versions" class="hub-version"{% if other.semantic_version == contract.selected_version %} aria-current="true"{% endif %}>
+              <b class="hub-mono">{{ other.semantic_version }}</b>
+              <div class="hub-row">{% if other.is_latest_public %}{{ ui.badge("Latest", "success") }}{% endif %}{{ unless_published(other.status) }}</div>
+              <span class="hub-small hub-muted">{{ other.published_at | date }}</span>
+            </a>
+            {% endfor %}
+          </nav>
+          <section class="hub-panel hub-stack" style="--hub-gap: .6rem">
+            <div class="hub-row">
+              <h2 class="hub-subtitle">Release notes for {{ version }}</h2>
+              {{ ui.badge("Latest", "success") if contract.selected_version_is_latest_public else ui.badge("Older version") }}
+            </div>
+            <p class="hub-small hub-muted">Published {{ contract.selected_version_published_at | date }}</p>
+            {% if contract.selected_version_changelog %}
+            <p style="white-space: pre-wrap">{{ contract.selected_version_changelog }}</p>
+            {% else %}
+            <p class="hub-muted">The author published no notes for this version.</p>
+            {% endif %}
+          </section>
+        </div></div>
+        <div id="related" role="tabpanel" aria-labelledby="tab-related"><div class="hub-stack" data-testid="contract-related-contracts">
+          {{ related("This contract links to", contract.outgoing_related_contracts) }}
+          {{ related("Linked from", contract.incoming_related_contracts) }}
+          {% if not (contract.outgoing_related_contracts or contract.incoming_related_contracts) %}
+          {{ ui.empty_state("No related contracts", "Nothing in the public catalog is linked to this contract yet.") }}
+          {% endif %}
+        </div></div>
+      </div>
+    </div>
+    <aside class="hub-side" aria-label="Contract actions and facts">
+      {% if playground_href %}
+      {{ ui.link_button("Open in Playground", playground_href, "play", primary=True, external=True, **{"data-testid": "contract-playground-link"}) }}
+      {% else %}
+      <p class="hub-field-error">{{ playground_error }}</p>
+      {% endif %}
+      <section class="hub-panel hub-stack" style="--hub-gap: .7rem" aria-label="Star and rate" data-testid="contract-engagement-panel">
+        {% if not viewer %}
+        <p class="hub-small hub-muted">Log in to save favorites and rate this contract.</p>
+        {{ ui.link_button("Log in to star and rate", login_path(page_path), **{"data-testid": "contract-engagement-login"}) }}
+        {% elif email.confirmed %}
+        <form method="post" action="/contracts/{{ contract.slug }}/star">
+          <input type="hidden" name="next" value="{{ page_path }}">
+          <button class="hub-button" aria-pressed="{{ "true" if mine.starred_by_user else "false" }}" data-testid="contract-star-toggle">{{ icon("star", 17) }}{{ "Starred" if mine.starred_by_user else "Star contract" }}</button>
+        </form>
+        {% set chosen = mine.current_user_rating_score or 0 %}
+        <form method="post" action="/contracts/{{ contract.slug }}/rating">
+          <input type="hidden" name="next" value="{{ page_path }}">
+          <fieldset class="hub-rating">
+            <legend class="hub-visually-hidden">Rate this contract</legend>
+            {% for score in range(1, 6) %}
+            <button name="score" value="{{ score }}"{% if chosen >= score %} class="on"{% endif %} aria-label="Rate {{ score }} out of 5" aria-pressed="{{ "true" if chosen == score else "false" }}" data-testid="contract-rating-option-{{ score }}">{{ icon("star", 22) }}</button>
+            {% endfor %}
+          </fieldset>
+          <p class="hub-small hub-muted" style="text-align: center">{{ "Your rating: %s/5" | format(chosen) if chosen else "Choose a score from 1 to 5." }}</p>
+        </form>
+        {% else %}
+        <div class="hub-stack" style="--hub-gap: .7rem" data-testid="email-confirmation-hint">
+          {% if settings.mail_problems %}
+          {{ account.mail_missing("Until then you can't confirm your address, star or rate.", settings, viewer) }}
+          {% else %}
+          {{ account.send_confirmation("Confirm your email address to star and rate. ", email, page_path, settings) }}
+          <a href="{{ PROFILE_SETTINGS_ROUTE }}" class="hub-text-link hub-small" style="justify-self: start">Change address</a>
+          {% endif %}
+        </div>
+        {% endif %}
+        {{ account.mail_feedback(flash) }}
+        {{ ui.banner(flash.engagement, test_id="contract-engagement-success") }}
+        {{ ui.banner(flash.engagement_error, "error", "contract-engagement-error") }}
+      </section>
+      <div class="hub-panel" style="padding-block: .6rem">
+        <dl class="hub-facts">
+          {% if contract.package_href %}{% call ui.fact("Package") %}<a href="{{ contract.package_href }}" class="hub-text-link">View release</a>{% endcall %}{% endif %}
+          {% call ui.fact("Updated") %}{{ contract.updated_at | date }}{% endcall %}
+          {% if contract.license_name %}{% call ui.fact("License") %}{{ contract.license_name }}{% endcall %}{% endif %}
+          {% if contract.network %}{% call ui.fact("Network") %}{{ contract.network.value | replace("-", " ") | title }}{% endcall %}{% endif %}
+          {% if contract.category_names %}{% call ui.fact("Category") %}{{ labels(contract.category_names) }}{% endcall %}{% endif %}
+          {% if contract.tag_names %}{% call ui.fact("Tags") %}{{ labels(contract.tag_names) }}{% endcall %}{% endif %}
+          {% for label, text, href in [("Docs", "Read documentation", contract.documentation_url), ("Repository", "Open repository", contract.source_repository_url)] if href %}
+          {% call ui.fact(label) %}<a href="{{ href }}" target="_blank" rel="noopener noreferrer" class="hub-text-link">{{ text }}</a>{% endcall %}
+          {% endfor %}
+        </dl>
+      </div>
+      {% set author = contract.author %}
+      <section class="hub-panel hub-stack" style="--hub-gap: .8rem" aria-label="Author">
+        <div class="hub-person">
+          {{ ui.avatar(author.display_name | initials, "2.6rem") }}
+          <div>
+            <div>{% if author.username %}<a href="{{ build_developer_profile_path(author.username) }}" class="hub-text-link">{{ author.display_name }}</a>{% else %}<b>{{ author.display_name }}</b>{% endif %}</div>
+            <span class="hub-small hub-muted">{{ "@" ~ author.username if author.username else "Curated author" }}</span>
+          </div>
+        </div>
+        {% if author.bio %}<p class="hub-small hub-muted">{{ author.bio }}</p>{% endif %}
+        {% set links = catalog.author_links(author) %}
+        {% if links | trim %}<div class="hub-row hub-small">{{ links }}</div>{% endif %}
+      </section>
+    </aside>
+  </div>
+</div>
+</div>
+{% endblock %}

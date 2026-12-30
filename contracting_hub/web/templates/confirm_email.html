@@ -1,0 +1,13 @@
+{% extends "mailed_link.html" %}
+{% block opened %}
+{% if state == "open" %}
+{% set intro %}The account <b>@{{ link.username }}</b> will use <b style="overflow-wrap: anywhere">{{ link.email }}</b>. Confirm only if both are yours.{% endset %}
+{% call account.card("confirm", "Confirm your address", intro, "Confirm address", errors.form, ("Not your account?", "Leave it unconfirmed", HOME_ROUTE)) %}
+<input type="hidden" name="token" value="{{ token }}">
+{% endcall %}
+{% elif state == "done" %}
+{{ account.notice("Address confirmed", "You can star and rate contracts now.", "Browse contracts", BROWSE_ROUTE, "confirm-done") }}
+{% else %}
+{{ account.notice("This link doesn't work any more", "It was used already, is older than a day, or a newer address replaced it. Your profile settings show whether your address is confirmed, and send a new link.", "Open profile settings", PROFILE_SETTINGS_ROUTE, "confirm-invalid") }}
+{% endif %}
+{% endblock %}

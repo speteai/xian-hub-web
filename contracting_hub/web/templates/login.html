@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+{% call account.card("login", "Welcome back", "Log in to star contracts, rate them and edit your developer profile.", "Log in", errors.form, ("Need an account?", "Create one", login_path(next_path, REGISTER_ROUTE))) %}
+<input type="hidden" name="next" value="{{ next_path }}">
+{{ ui.field("Email", "email", "login", value=form.email, error=errors.email, type="email", autocomplete="email", required=True) }}
+{{ ui.field("Password", "password", "login", error=errors.password, type="password", autocomplete="current-password", required=True) }}
+<a href="{{ FORGOT_PASSWORD_ROUTE }}" class="hub-text-link hub-small" style="justify-self: start">Forgot your password?</a>
+{% endcall %}
+{% endblock %}

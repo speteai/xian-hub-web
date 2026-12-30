@@ -1,4 +1,3 @@
-import runpy
 import sys
 import tomllib
 from collections.abc import Iterator
@@ -44,16 +43,6 @@ def project_root() -> Path:
 @pytest.fixture(scope="session")
 def pyproject_data(project_root: Path) -> dict[str, object]:
     return tomllib.loads((project_root / "pyproject.toml").read_text(encoding="utf-8"))
-
-
-@pytest.fixture
-def rxconfig_module(project_root: Path) -> dict[str, object]:
-    return runpy.run_path(str(project_root / "rxconfig.py"))
-
-
-@pytest.fixture
-def app_module(project_root: Path) -> dict[str, object]:
-    return runpy.run_path(str(project_root / "contracting_hub" / "app.py"))
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:

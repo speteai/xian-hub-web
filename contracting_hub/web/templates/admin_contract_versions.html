@@ -1,0 +1,50 @@
+{% extends "admin_contract.html" %}
+{% block workspace %}
+{% set blocked = preview is not none and not preview.can_publish %}
+<div class="hub-split">
+  <div class="hub-stack" style="--hub-gap: 1.25rem">
+    {% call admin.section("New version", "admin-contract-version-editor", "A saved version is never overwritten. Every save adds a new one.") %}
+    <form method="post" class="hub-stack" style="--hub-gap: 1.1rem">
+      {{ ui.field("Version", "semantic_version", "version", value=form.semantic_version, error=errors.semantic_version, helper="A number that was never used before, for example 1.2.0.", placeholder="1.2.0") }}
+      {{ ui.field("Source code", "source_code", "version", value=form.source_code, error=errors.source_code, control="textarea", helper="Compared with the latest saved version when you preview.", placeholder="@export\ndef contract_entrypoint():\n    return 'ready'\n", rows="20", spellcheck="false", style="font-family: var(--hub-font-mono); font-size: .9rem") }}
+      {{ ui.field("What changed", "changelog", "version", value=form.changelog, error=errors.changelog, control="textarea", helper="Optional. Readers see this in the version history.", rows="4") }}
+      {{ ui.banner(flash.versions) }}
+      {{ ui.banner(errors.form, "error") }}
+      <div class="hub-row">
+        <button name="step" value="preview" class="hub-button">Preview lint and diff</button>
+        <button name="step" value="draft" class="hub-button">Save draft version</button>
+        <button name="step" value="publish" class="hub-button primary"{{ " disabled" if blocked }}>Publish version</button>
+      </div>
+      <p class="hub-small hub-muted">
+        {%- if blocked %}Publishing is blocked until the preview no longer contains lint errors.
+        {%- elif preview %}This preview can be published immediately.
+        {%- else %}Run a preview before publishing so lint and diff feedback match the current source.{% endif -%}
+      </p>
+    </form>
+    {% endcall %}
+    {% if preview %}
+    <div data-testid="admin-contract-version-lint-preview">{{ catalog.lint_panel(preview.lint_status, preview_summary, preview.lint_summary or {"error_count": 0, "warning_count": 0, "info_count": 0}, preview.lint_findings) }}</div>
+    {% set diff = preview.diff_summary %}
+    <div data-testid="admin-contract-version-diff-preview">{{ catalog.diff_viewer(preview.semantic_version, preview.previous_version, diff.has_previous_version, diff.added_lines, diff.removed_lines, preview.unified_diff if diff.has_changes) }}</div>
+    {% endif %}
+  </div>
+  {% call admin.section(contract.version_history | length | count("saved version"), "admin-contract-version-history") %}
+  <div>
+    {% for version in contract.version_history %}
+    <div class="hub-item-main hub-admin-entry">
+      <div class="hub-row" style="gap: .4rem .6rem">
+        {% if version.public_detail_href %}<a href="{{ version.public_detail_href }}" class="hub-text-link hub-mono">{{ version.semantic_version }}</a>{% else %}<b class="hub-mono">{{ version.semantic_version }}</b>{% endif %}
+        {{ ui.badge(*(version.status | status_badge)) }}{{ ui.badge(*(version.lint_status | lint_badge)) }}
+        {% if version.is_latest_published %}{{ ui.badge("Latest public") }}{% endif %}
+      </div>
+      <div class="hub-meta">
+        <span>Saved {{ moment(version.created_at) }}</span><span>Published {{ moment(version.published_at) }}</span><span>Compared with: {{ version.previous_version or "Initial release" }}</span>
+      </div>
+    </div>
+    {% else %}
+    {{ ui.empty_state("No versions yet", "Paste the source, preview it, then save the first version.") }}
+    {% endfor %}
+  </div>
+  {% endcall %}
+</div>
+{% endblock %}

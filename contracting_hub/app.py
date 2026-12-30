@@ -1,190 +1,64 @@
-import importlib
-import sys
-from functools import partial
-from pathlib import Path
+"""The web application: the site, its static files and the catalog API on one port."""
 
-import reflex as rx
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.exceptions import HTTPException
+from starlette.responses import Response
+
+from contracting_hub.api import api
+from contracting_hub.services.mail import report_mail_setup
+from contracting_hub.utils.meta import HOME_ROUTE
+from contracting_hub.web import account, admin, public
+from contracting_hub.web.render import STATIC_DIR, STATIC_ROUTE, Assets, message
+from contracting_hub.web.session import RedirectNeeded, find_viewer, protect, redirect
+
+HOME = ("Go to the start page", HOME_ROUTE)
 
 
-def _ensure_project_root_on_path() -> None:
-    """Keep package imports stable when this module is executed by path."""
-    project_root = Path(__file__).resolve().parent.parent
-    if str(project_root) not in sys.path:
-        sys.path.insert(0, str(project_root))
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    report_mail_setup()
+    yield
 
 
-def _load_data_layer() -> None:
-    """Import model modules so Reflex can discover metadata for migrations."""
-    _ensure_project_root_on_path()
-    importlib.import_module("contracting_hub.models")
+app = FastAPI(lifespan=_lifespan, openapi_url=None)
+app.middleware("http")(protect)
+app.mount("/api/v1", api)
+app.mount(STATIC_ROUTE, Assets(directory=STATIC_DIR))
+for area in (public, account, admin):
+    for route in area.router.routes:
+        if "GET" in route.methods:
+            route.methods.add("HEAD")  # Link previews and uptime checks ask without a body.
+    app.include_router(area.router)
 
 
-def _load_pages() -> tuple[tuple[str, object, str, object | None], ...]:
-    """Load public pages when the app file is executed by path."""
-    _ensure_project_root_on_path()
-    packages = importlib.import_module("contracting_hub.pages.packages")
-    home_module = importlib.import_module("contracting_hub.pages.home")
-    browse_module = importlib.import_module("contracting_hub.pages.browse")
-    detail_module = importlib.import_module("contracting_hub.pages.contract_detail")
-    developer_leaderboard_module = importlib.import_module(
-        "contracting_hub.pages.developer_leaderboard"
+@app.exception_handler(RedirectNeeded)
+def _lead_on(request: Request, needed: RedirectNeeded) -> Response:
+    # Whoever pressed a button had a page that only signed-in visitors get.
+    acted = request.method == "POST" and find_viewer(request) is None
+    news = {"toast": "Your session has ended. Log in again."} if acted else {}
+    return redirect(needed.path, **news)
+
+
+@app.exception_handler(HTTPException)
+def _no_page(request: Request, error: HTTPException) -> Response:
+    heading = "Page not found" if error.status_code == 404 else "This did not work"
+    body = "The address may be wrong, or the page has moved."
+    return message(request, heading, body, HOME, status_code=error.status_code)
+
+
+@app.exception_handler(SQLAlchemyError)
+def _no_database(request: Request, _: SQLAlchemyError) -> Response:
+    request.state.viewer = None  # Looking for the account would fail the same way.
+    return message(
+        request,
+        "This page could not be loaded",
+        "The catalog does not answer. Reload the page to try again.",
+        HOME,
+        status_code=503,
     )
-    developer_profile_module = importlib.import_module("contracting_hub.pages.developer_profile")
-    login_module = importlib.import_module("contracting_hub.pages.login")
-    register_module = importlib.import_module("contracting_hub.pages.register")
-    confirm_email_module = importlib.import_module("contracting_hub.pages.confirm_email")
-    forgot_password_module = importlib.import_module("contracting_hub.pages.forgot_password")
-    reset_password_module = importlib.import_module("contracting_hub.pages.reset_password")
-    profile_settings_module = importlib.import_module("contracting_hub.pages.profile_settings")
-    admin_contracts_module = importlib.import_module("contracting_hub.admin.contracts_index")
-    admin_catalog_operations_module = importlib.import_module(
-        "contracting_hub.admin.catalog_operations"
-    )
-    admin_contract_editor_module = importlib.import_module("contracting_hub.admin.contract_editor")
-    admin_contract_versions_module = importlib.import_module(
-        "contracting_hub.admin.contract_versions"
-    )
-    admin_contract_relations_module = importlib.import_module(
-        "contracting_hub.admin.contract_relations"
-    )
-    meta_module = importlib.import_module("contracting_hub.utils.meta")
-    return (
-        (home_module.ROUTE, home_module.index, meta_module.APP_NAME, home_module.ON_LOAD),
-        (packages.ROUTE, packages.index, f"Package | {meta_module.APP_NAME}", packages.ON_LOAD),
-        (
-            browse_module.ROUTE,
-            browse_module.index,
-            f"Browse | {meta_module.APP_NAME}",
-            browse_module.ON_LOAD,
-        ),
-        (
-            detail_module.ROUTE,
-            detail_module.index,
-            f"Contract Detail | {meta_module.APP_NAME}",
-            detail_module.ON_LOAD,
-        ),
-        (
-            developer_leaderboard_module.ROUTE,
-            developer_leaderboard_module.index,
-            f"Developer Leaderboard | {meta_module.APP_NAME}",
-            developer_leaderboard_module.ON_LOAD,
-        ),
-        (
-            developer_profile_module.ROUTE,
-            developer_profile_module.index,
-            f"Developer Profile | {meta_module.APP_NAME}",
-            developer_profile_module.ON_LOAD,
-        ),
-        (
-            login_module.ROUTE,
-            login_module.index,
-            f"Log in | {meta_module.APP_NAME}",
-            login_module.ON_LOAD,
-        ),
-        (
-            register_module.ROUTE,
-            register_module.index,
-            f"Create account | {meta_module.APP_NAME}",
-            register_module.ON_LOAD,
-        ),
-        (
-            confirm_email_module.ROUTE,
-            confirm_email_module.index,
-            f"Confirm your address | {meta_module.APP_NAME}",
-            confirm_email_module.ON_LOAD,
-        ),
-        (
-            forgot_password_module.ROUTE,
-            forgot_password_module.index,
-            f"Forgot your password? | {meta_module.APP_NAME}",
-            forgot_password_module.ON_LOAD,
-        ),
-        (
-            reset_password_module.ROUTE,
-            reset_password_module.index,
-            f"Choose a new password | {meta_module.APP_NAME}",
-            reset_password_module.ON_LOAD,
-        ),
-        (
-            profile_settings_module.ROUTE,
-            profile_settings_module.index,
-            f"Profile settings | {meta_module.APP_NAME}",
-            profile_settings_module.ON_LOAD,
-        ),
-        (
-            admin_contracts_module.ROUTE,
-            admin_contracts_module.index,
-            f"Admin Contracts | {meta_module.APP_NAME}",
-            admin_contracts_module.ON_LOAD,
-        ),
-        (
-            admin_catalog_operations_module.ROUTE,
-            admin_catalog_operations_module.index,
-            f"Admin Catalog Operations | {meta_module.APP_NAME}",
-            admin_catalog_operations_module.ON_LOAD,
-        ),
-        (
-            admin_contract_editor_module.NEW_ROUTE,
-            admin_contract_editor_module.new_contract,
-            f"Create Contract | {meta_module.APP_NAME}",
-            admin_contract_editor_module.ON_LOAD,
-        ),
-        (
-            admin_contract_editor_module.EDIT_ROUTE,
-            admin_contract_editor_module.edit_contract,
-            f"Edit Contract | {meta_module.APP_NAME}",
-            admin_contract_editor_module.ON_LOAD,
-        ),
-        (
-            admin_contract_versions_module.ROUTE,
-            admin_contract_versions_module.index,
-            f"Contract Versions | {meta_module.APP_NAME}",
-            admin_contract_versions_module.ON_LOAD,
-        ),
-        (
-            admin_contract_relations_module.ROUTE,
-            admin_contract_relations_module.index,
-            f"Contract Relations | {meta_module.APP_NAME}",
-            admin_contract_relations_module.ON_LOAD,
-        ),
-    )
-
-
-def _finish_loading(on_load: object) -> list[object]:
-    """Record which address was loaded once a page's own handlers have run."""
-    states_module = importlib.import_module("contracting_hub.states")
-    handlers = on_load if isinstance(on_load, list) else [on_load]
-    return [*handlers, states_module.NavigationState.finish_loading]
-
-
-def _load_theme_config() -> tuple[object, object]:
-    """Load theme configuration after ensuring package imports are stable."""
-    _ensure_project_root_on_path()
-    theme_module = importlib.import_module("contracting_hub.theme")
-    return theme_module.APP_STYLESHEETS, theme_module.APP_THEME
-
-
-def _frontend_transformer(routes: tuple[str, ...]):
-    """Load the production adapter after establishing imports for path execution."""
-    hosting_module = importlib.import_module("contracting_hub.frontend_hosting")
-    return partial(hosting_module.with_catalog, routes=routes)
-
-
-def _report_mail_setup() -> None:
-    importlib.import_module("contracting_hub.services.mail").report_mail_setup()
-
-
-_load_data_layer()
-APP_STYLESHEETS, APP_THEME = _load_theme_config()
-PAGES = _load_pages()
-HOME_ROUTE, index, APP_NAME, _ = PAGES[0]
-
-app = rx.App(
-    theme=APP_THEME,
-    stylesheets=APP_STYLESHEETS,
-    head_components=[rx.el.link(rel="icon", href="/favicon.svg", type="image/svg+xml")],
-    api_transformer=_frontend_transformer(tuple(page[0] for page in PAGES)),
-)
-app.register_lifespan_task(_report_mail_setup)
-for route, component, title, on_load in PAGES:
-    app.add_page(component, route=route, title=title, on_load=_finish_loading(on_load))

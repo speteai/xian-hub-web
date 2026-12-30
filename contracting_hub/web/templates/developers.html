@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% macro filter_select(label, name, options, value) %}
+{{ ui.field(label, name, "leaderboard", value=value, control="select", options=options, **{"data-submits": "", "data-idle": options[0][0]}) }}
+{% endmacro %}
+
+{% macro metric(label, value) %}
+<div class="hub-cell"><span class="hub-cell-label">{{ label }}</span><b>{{ value }}</b></div>
+{% endmacro %}
+
+{% macro average(value) %}{{ "–" if value is none else "%.1f avg" | format(value) }}{% endmacro %}
+
+{% set recent = board.timeframe.value == "recent" %}
+{% set contracts_label = "Recent contracts" if recent else "Published contracts" %}
+{% set stars_label = "Recent stars" if recent else "Total stars" %}
+
+{% block content %}
+{{ ui.page_intro("Developers", "The people behind the contracts, ranked by what others star and rate.") }}
+<div class="hub-stack" data-testid="developer-leaderboard-page">
+  <div data-testid="developer-leaderboard-filters">
+    <form action="{{ DEVELOPER_LEADERBOARD_ROUTE }}" autocomplete="off" class="hub-filters">
+      {{ filter_select("Rank by", "sort", [("star_total", "Most starred"), ("weighted_rating", "Top rated"), ("contract_count", "Most contracts"), ("recent_activity", "Recent activity")], board.sort.value) }}
+      {{ filter_select("Period", "timeframe", [("all_time", "All time"), ("recent", "Recent only")], board.timeframe.value) }}
+      {{ filter_select("Recent means the last", "window", windows, board.activity_window_days | string) }}
+      {{ ui.link_button("Reset", DEVELOPER_LEADERBOARD_ROUTE) }}
+    </form>
+  </div>
+  <div data-testid="developer-leaderboard-results">
+    <p class="hub-small hub-muted" style="margin-bottom: .75rem" role="status">{{ board.entries | length | count("developer") }}</p>
+    {% if board.entries %}
+    <div class="hub-board hub-rise">
+      <div class="hub-board-row head" aria-hidden="true">
+        <span>Rank</span><span>Developer</span><span>{{ contracts_label }}</span><span>{{ stars_label }}</span><span>Rating</span><span>Last {{ board.activity_window_days }} days</span><span style="width: 18px"></span>
+      </div>
+      {% for person in board.entries %}
+      {% set name = person.display_name or person.username %}
+      <div class="hub-board-row" data-testid="developer-leaderboard-card" title="Last {{ person.activity_window_days }} days: {{ activity(person) }}">
+        <span class="hub-rank">#{{ loop.index }}</span>
+        <div class="hub-person">
+          {{ ui.avatar(name | initials, "2.6rem") }}
+          <div>
+            <div><a href="{{ build_developer_profile_path(person.username) }}" class="hub-item-link">{{ name }}</a></div>
+            <span class="hub-small hub-muted">@{{ person.username }}</span>
+          </div>
+        </div>
+        <span class="hub-muted hub-board-go">{{ icon("chevron-right", 18) }}</span>
+        {{ metric(contracts_label, person.recent_published_contract_count if recent else person.published_contract_count) }}
+        {{ metric(stars_label, person.recent_stars_received if recent else person.total_stars_received) }}
+        {{ metric("Rating", average(person.recent_weighted_average_rating if recent else person.weighted_average_rating)) }}
+        {{ metric("Recent activity", person.recent_activity_count) }}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div data-testid="developer-leaderboard-empty">{{ ui.empty_state("No ranked developers yet", "Developers appear here once they publish a public contract.") }}</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

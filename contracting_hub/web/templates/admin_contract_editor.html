@@ -1,0 +1,54 @@
+{% extends "admin_contract.html" %}
+{% block workspace %}
+<form method="post" class="hub-stack" style="--hub-gap: 1.25rem" data-testid="admin-contract-editor-form">
+  {% call admin.section("What it is", "admin-contract-editor-identity") %}
+  <div class="hub-form-grid">
+    {{ ui.field("Display name", "display_name", "editor", value=form.display_name, error=errors.display_name, placeholder="Escrow V2", required=True) }}
+    {{ ui.field("Short summary", "short_summary", "editor", value=form.short_summary, error=errors.short_summary, placeholder="Streamlined settlement flow for escrow agreements.", required=True) }}
+    {{ ui.field("Page address", "slug", "editor", value=form.slug, error=errors.slug, helper="The last part of the link. It cannot be changed later.", placeholder="escrow-v2", disabled=contract.contract_id is not none, required=True) }}
+    {{ ui.field("Xian contract name", "contract_name", "editor", value=form.contract_name, error=errors.contract_name, helper="Follows the Xian naming rules, for example con_escrow_v2.", placeholder="con_escrow_v2", required=True) }}
+  </div>
+  {{ ui.field("Long description", "long_description", "editor", value=form.long_description, error=errors.long_description, control="textarea", placeholder="What it does, how it behaves, and what to know before using it.", rows="6") }}
+  {% endcall %}
+  {% call admin.section("Author", "admin-contract-editor-author") %}
+  <div class="hub-form-grid">
+    {{ ui.field("Hub account", "author_user_id", "editor", value=form.author_user_id, control="select", options=authors, helper="Links the contract to this person's public profile.") }}
+    {{ ui.field("Author name", "author_label", "editor", value=form.author_label, error=errors.author_label or errors.author_user_id or errors.author_assignment, helper="Only used when no hub account is selected.", placeholder="Core Team") }}
+  </div>
+  {% endcall %}
+  {% call admin.section("Where people find it", "admin-contract-editor-discovery") %}
+  <div class="hub-form-grid">
+    {{ ui.field("Primary category", "primary_category_id", "editor", value=form.primary_category_id, error=errors.primary_category_id, control="select", options=categories) }}
+    {{ ui.field("Tags", "tags", "editor", value=form.tags, helper="Separate them with commas.", placeholder="escrow, treasury, settlement") }}
+    {{ ui.field("Placement", "featured", "editor", value=form.featured, control="select", options=[("no", "Standard listing"), ("yes", "Featured on the home page")]) }}
+    {{ ui.field("Network", "network", "editor", value=form.network, error=errors.network, control="select", options=networks) }}
+  </div>
+  <div class="hub-field" data-testid="admin-contract-editor-taxonomy">
+    <span id="more-categories" class="hub-label">More categories</span>
+    {% if contract.category_options %}
+    <div class="hub-row" style="gap: .5rem" role="group" aria-labelledby="more-categories">
+      {% for option in contract.category_options %}
+      <label class="hub-button small" title="{{ option.description or "" }}"><input type="checkbox" class="hub-visually-hidden" name="secondary_category_ids" value="{{ option.category_id }}"{{ " checked" if option.category_id | string in chosen }}>{{ icon("check", 15) }}{{ option.name }}</label>
+      {% endfor %}
+    </div>
+    {% else %}
+    {{ ui.empty_state("No categories yet", "Create one under Catalog operations before you save this contract.") }}
+    {% endif %}
+    {{ ui.banner(errors.secondary_category_ids, "error") }}
+  </div>
+  {% endcall %}
+  {% call admin.section("License and links", "admin-contract-editor-links") %}
+  <div class="hub-form-grid">
+    {% for label, name, placeholder in [("License", "license_name", "MIT"), ("Documentation URL", "documentation_url", "https://docs.example.com/contracts/escrow-v2"), ("Source repository URL", "source_repository_url", "https://github.com/example/escrow-contracts")] %}
+    {{ ui.field(label, name, "editor", value=form[name], error=errors[name], placeholder=placeholder) }}
+    {% endfor %}
+  </div>
+  {% endcall %}
+  {{ ui.banner(flash.editor) }}
+  {{ ui.banner(errors.form, "error") }}
+  <div class="hub-row hub-save-bar">
+    <button class="hub-button primary">{{ "Save metadata changes" if contract.contract_id else "Create draft contract" }}</button>
+    {{ ui.link_button("Cancel", ADMIN_CONTRACTS_ROUTE) }}
+  </div>
+</form>
+{% endblock %}

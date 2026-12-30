@@ -23,7 +23,7 @@ def test_contract_detail_inline_engagement_needs_a_login_and_a_confirmed_address
     expect(engagement_panel).to_contain_text("Log in to save favorites and rate this contract.")
     expect(detail_header).to_contain_text("2 total stars")
 
-    engagement_panel.get_by_role("button", name="Log in to star and rate").click()
+    engagement_panel.get_by_role("link", name="Log in to star and rate").click()
     page.get_by_role("link", name="Create one").click()
 
     register_form = page.locator('[data-testid="register-form"]')

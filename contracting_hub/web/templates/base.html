@@ -1,0 +1,77 @@
+{% set login_target = login_path(next_path | default(path)) %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ HOME_TAGLINE }}">
+  <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ asset('hub.css') }}">
+  <script src="{{ asset('hub.js') }}"></script>
+</head>
+<body>
+<div class="hub-shell" data-testid="app-shell">
+  <a class="hub-skip-link" href="#main-content" data-testid="skip-to-content">Skip to main content</a>
+  <header class="hub-header">
+    <div class="hub-frame hub-bar">
+      <a href="{{ HOME_ROUTE }}" class="hub-brand">{{ ui.seal() }}<span>{{ APP_NAME }}</span></a>
+      <nav class="hub-nav" aria-label="Primary">
+        {% for key, label, href in [("packages", "Packages", HOME_ROUTE), ("contracts", "Contracts", BROWSE_ROUTE), ("developers", "Developers", DEVELOPER_LEADERBOARD_ROUTE)] %}
+        <a href="{{ href }}"{% if key == section %} aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      <div class="hub-tools">
+        <button type="button" class="hub-icon-button" data-action="theme" aria-label="Switch between light and dark">
+          <span class="hub-when-light">{{ icon("moon", 18) }}</span><span class="hub-when-dark">{{ icon("sun", 18) }}</span>
+        </button>
+        <nav aria-label="Account" data-testid="session-navigation">
+          {% if viewer %}
+          <details class="hub-menu">
+            <summary class="hub-account" role="button" aria-label="Account menu">
+              {{ ui.avatar(viewer.label[:1].upper()) }}<span>{{ viewer.label }}</span>{{ icon("chevron-down", 15) }}
+            </summary>
+            <div role="menu">
+              {% if viewer.secondary %}<div class="hub-menu-label">{{ viewer.secondary }}</div>{% endif %}
+              <a role="menuitem" href="{{ PROFILE_SETTINGS_ROUTE }}">{{ icon("user-round") }}Profile settings</a>
+              {% if viewer.is_admin %}
+              <a role="menuitem" href="{{ ADMIN_CONTRACTS_ROUTE }}">{{ icon("shield-check") }}Admin workspace</a>
+              {% endif %}
+              <hr>
+              <form method="post" action="/logout">
+                <input type="hidden" name="next" value="{{ path }}">
+                <button role="menuitem">{{ icon("log-out") }}Log out</button>
+              </form>
+            </div>
+          </details>
+          {% else %}
+          <div class="hub-nav" style="align-items: center">
+            <a href="{{ login_target }}">Log in</a>
+            {{ ui.link_button("Create account", login_path(next_path | default(path), REGISTER_ROUTE), **{"data-wide": ""}) }}
+          </div>
+          {% endif %}
+        </nav>
+      </div>
+    </div>
+    {% block subbar %}{% endblock %}
+  </header>
+  <main class="hub-main" id="main-content" tabindex="-1">
+    <div class="hub-frame hub-stack hub-rise">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+  <footer class="hub-footer">
+    <div class="hub-frame">
+      <span>Xian products and smart contracts</span>
+      <nav aria-label="Footer">
+        <a href="{{ API_DOCS_ROUTE }}">Catalog API</a>
+        {% for label, href in [("Documentation", DOCS_URL), ("GitHub", GITHUB_URL), ("xian.technology", SITE_URL)] %}
+        <a href="{{ href }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+  </footer>
+</div>
+{% if flash.toast %}<div class="hub-toast" role="status">{{ flash.toast }}</div>{% endif %}
+</body>
+</html>

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% set validate = "xian contract bundle validate contract-bundle.json" %}
+
+{% block content %}
+<div class="hub-stack">
+  <header class="hub-stack" style="--hub-gap: .9rem">
+    {{ ui.breadcrumbs([("Packages", HOME_ROUTE), (release.title, None)]) }}
+    <div class="hub-row"><h1 class="hub-page-title">{{ release.title }}</h1><span class="hub-chip">{{ release.kind }}</span></div>
+    <p class="hub-lead">{{ release.summary }}</p>
+  </header>
+  <div class="hub-detail">
+    <section class="hub-stack" style="--hub-gap: .6rem">
+      <div>
+        <h2 class="hub-title">Deployment order</h2>
+        <p class="hub-muted">Deploy these contracts from top to bottom. Open one to read its source.</p>
+      </div>
+      <ol class="hub-plan">
+        {% for item in release["items"] %}
+        <li{% if item.optional %} class="optional"{% endif %} style="--i: {{ loop.index0 }}">
+          <div class="hub-panel">
+            <div class="hub-row">
+              <a href="{{ item.href }}" class="hub-item-link hub-mono">{{ item.name }}</a>
+              {% if item.optional %}<span class="hub-chip outline">Optional</span>{% endif %}
+              <span class="hub-muted" style="margin-left: auto">{{ icon("arrow-right", 17) }}</span>
+            </div>
+            <div class="hub-meta">
+              <span>{{ item.role }}</span>
+              {% if item.chi %}<span>{{ item.chi }} chi</span>{% endif %}
+              {{ ui.copy_button(item.digest, "source hash") }}
+            </div>
+            {% if item.requirements %}
+            <div class="hub-row hub-small" style="gap: .45rem">{{ icon("plug", 15) }}<span>Needs {{ item.requirements }}</span></div>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    <aside class="hub-side" aria-label="Release actions and facts">
+      {% if release.downloadable %}
+      {{ ui.link_button("Download package", release.download_href, "download", primary=True, download="") }}
+      {% else %}
+      <p class="hub-small hub-muted">The original manifest is unavailable. Open a contract to download its source.</p>
+      {% endif %}
+      {% if release.documentation %}{{ ui.link_button("Documentation", release.documentation, "book-open", external=True) }}{% endif %}
+      {% if release.repository %}{{ ui.link_button("Owner repository", release.repository, "git-branch", external=True) }}{% endif %}
+      <div class="hub-panel" style="padding-block: .6rem">
+        <dl class="hub-facts">
+          {% call ui.fact("Releases") %}
+          <span class="hub-row" style="gap: .35rem; justify-content: flex-end">
+            {% for version in release.versions %}
+            <a href="{{ version.href }}" class="hub-chip mono outline"{% if version.selected %} aria-current="page"{% endif %}>{{ version.label }}</a>
+            {% endfor %}
+          </span>
+          {% endcall %}
+          {% call ui.fact("Contains") %}{{ release.count }}{% endcall %}
+          {% if release.commit %}{% call ui.fact("Source commit") %}{{ ui.copy_button(release.commit, "source commit") }}{% endcall %}{% endif %}
+          {% if release.manifest_hash %}{% call ui.fact("Manifest hash") %}{{ ui.copy_button(release.manifest_hash, "manifest hash") }}{% endcall %}{% endif %}
+        </dl>
+      </div>
+      {% if release.downloadable %}
+      <section class="hub-panel hub-stack" style="--hub-gap: .8rem">
+        <h2 class="hub-subtitle">Check your download</h2>
+        <ol class="hub-steps">
+          <li>Install the Xian CLI and extract the ZIP.</li>
+          <li>Run this in the extracted folder:
+            <div class="hub-command"><code>{{ validate }}</code><button type="button" class="hub-icon-button" data-action="copy" data-copy="{{ validate }}" data-done="Command copied" aria-label="Copy command">{{ icon("copy", 15) }}</button></div>
+          </li>
+          <li>Follow the owner's setup guide for constructor arguments and services.</li>
+        </ol>
+        <p class="hub-small hub-muted">Validation never deploys anything.</p>
+      </section>
+      {% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}

@@ -1,4 +1,4 @@
-"""Public HTTP API against the real Reflex mount and manifest importer."""
+"""Public HTTP API on the website, with the real manifest importer."""
 
 import hashlib
 import io
@@ -9,7 +9,6 @@ from zipfile import ZipFile
 import pytest
 import sqlalchemy as sa
 from sqlmodel import Session, SQLModel, select
-from starlette.applications import Starlette
 from starlette.testclient import TestClient
 
 from contracting_hub import database
@@ -72,7 +71,7 @@ def hub(tmp_path, monkeypatch):
                 )
             )
             import_contract_bundle_manifest(session=session, manifest_path=manifest)
-    with TestClient(app.api_transformer(Starlette())) as client:
+    with TestClient(app) as client:
         yield client, engine
     engine.dispose()
 

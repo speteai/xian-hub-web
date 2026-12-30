@@ -40,7 +40,7 @@ def test_anonymous_users_can_browse_search_and_filter_contracts(
         "sort": ["alphabetical"],
     }
 
-    filters.get_by_role("button", name="Clear").click()
+    filters.get_by_role("link", name="Clear").click()
     expect(page).to_have_url(f"{live_server_url}/browse")
     expect(browse_cards).to_have_count(3)
     expect(filters.locator('select[name="sort"]')).to_have_value("featured")
@@ -76,7 +76,7 @@ def test_clear_restores_unsubmitted_browse_filters(page: Page, live_server_url: 
     sort = filters.locator('select[name="sort"]')
     query.fill("draft search")
     sort.select_option("alphabetical")
-    filters.get_by_role("button", name="Clear").click()
+    filters.get_by_role("link", name="Clear").click()
 
     expect(page).to_have_url(f"{live_server_url}/browse")
     expect(query).to_have_value("")
@@ -112,7 +112,7 @@ def test_anonymous_users_can_open_contract_detail_switch_versions_and_view_diffs
     expect(version_history).to_contain_text("2.0.0")
     version_history.locator("a").filter(has_text="1.0.0").click()
 
-    expect(page).to_have_url(f"{live_server_url}/contracts/escrow?version=1.0.0")
+    expect(page).to_have_url(f"{live_server_url}/contracts/escrow?version=1.0.0#versions")
     expect(version_history).to_contain_text("Release notes for 1.0.0")
     page.get_by_role("tab", name="Source").click()
     expect(source_viewer).to_contain_text("legacy escrow")
@@ -127,7 +127,7 @@ def test_package_search_and_pinned_navigation(page: Page, live_server_url: str):
     catalog.get_by_label("Search packages").fill("con_escrow")
     catalog.get_by_role("radio", name="Product").check(force=True)
     catalog.get_by_role("button", name="Search").click()
-    expect(page).to_have_url(f"{live_server_url}/?kind=product&query=con_escrow")
+    expect(page).to_have_url(f"{live_server_url}/?query=con_escrow&kind=product")
     catalog.get_by_role("heading", name="Payments").click()
     expect(page).to_have_url(f"{live_server_url}/packages/payments?version=3.0.0")
     page.reload()

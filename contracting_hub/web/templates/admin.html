@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block subbar %}
+<div class="hub-subbar">
+  <nav class="hub-nav hub-frame" aria-label="Admin workspace">
+    {% for label, href in [("All contracts", ADMIN_CONTRACTS_ROUTE), ("Catalog operations", ADMIN_OPERATIONS_ROUTE)] %}
+    <a href="{{ href }}"{% if path.startswith(href) %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+</div>
+{% endblock %}
+{% block content %}
+{{ ui.page_intro(heading, intro) }}
+<div data-testid="{{ test_id }}-page"><div class="hub-stack">{% block admin %}{% endblock %}</div></div>
+{% endblock %}

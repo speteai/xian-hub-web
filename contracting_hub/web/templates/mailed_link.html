@@ -1,0 +1,12 @@
+{# The page behind a link in a mail. Its token stands behind the "#", so only the script can hand it over. #}
+{% extends "base.html" %}
+{% block content %}
+{% if state == "waiting" %}
+<div class="hub-auth" data-opens-link role="status">
+  <p class="hub-muted">Checking the link…</p>
+  <noscript><p>Turn on JavaScript for this page. It reads the link from the address without sending it to anybody else.</p></noscript>
+</div>
+{% else %}
+{% block opened scoped %}{% endblock %}
+{% endif %}
+{% endblock %}

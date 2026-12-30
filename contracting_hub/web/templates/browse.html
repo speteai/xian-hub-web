@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% macro filter_select(label, name, options, value, idle) %}
+{{ ui.field(label, name, "browse", value=value, control="select", options=options, **{"data-submits": "", "data-idle": idle}) }}
+{% endmacro %}
+
+{% block content %}
+{{ ui.page_intro("Contracts", "Every published contract with its source, versions and lint results.") }}
+<div data-testid="browse-filters">
+  <form action="{{ BROWSE_ROUTE }}" autocomplete="off" class="hub-stack" style="--hub-gap: 1rem">
+    <div class="hub-search">
+      {{ icon("search", 19) }}
+      <input id="browse-query" name="query" type="search" value="{{ results.query }}" placeholder="Search by name, author, tag or category" aria-label="Search contracts">
+      <button class="hub-button primary" aria-label="Search">{{ icon("arrow-right", 18) }}<span>Search</span></button>
+    </div>
+    <div class="hub-filters">
+      {{ filter_select("Category", "category", categories, results.category_slug or "", "") }}
+      {{ filter_select("Tag", "tag", tags, results.tag or "", "") }}
+      {{ filter_select("Sort by", "sort", sorts, results.sort.value, idle_sort) }}
+      {{ ui.link_button("Clear", BROWSE_ROUTE) }}
+    </div>
+  </form>
+</div>
+<div data-testid="browse-results">
+  <p class="hub-small hub-muted" style="margin-bottom: .75rem" role="status">{{ window_label }}</p>
+  {% if results.results %}
+  <div class="hub-list hub-rise">
+    {% for contract in results.results %}
+    {{ catalog.contract_row(contract, contract.semantic_version or "No published version", contract.updated_at | date, "browse-result-card", author=contract.author_name) }}
+    {% endfor %}
+  </div>
+  {% if results.total_pages > 1 %}
+  <nav class="hub-pages" aria-label="Result pages">
+    {% for label, href, current in pages %}
+    {% if current %}<span aria-current="page">{{ label }}</span>
+    {% elif href %}<a href="{{ href }}">{{ label }}</a>
+    {% else %}<span aria-disabled="true">{{ label }}</span>{% endif %}
+    {% endfor %}
+  </nav>
+  {% endif %}
+  {% elif results.query or results.category_slug or results.tag %}
+  {% call ui.empty_state("No contracts found", "Try a different search term or clear one of the active filters to widen the catalog.") %}{{ ui.link_button("Show all contracts", BROWSE_ROUTE) }}{% endcall %}
+  {% else %}
+  {{ ui.empty_state("No contracts found", "Publish more contracts to start populating this public catalog.") }}
+  {% endif %}
+</div>
+{% endblock %}

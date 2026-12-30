@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+{{ ui.page_intro("Profile settings", "This is what others see next to the contracts you publish.") }}
+<div data-testid="profile-settings-page"><div class="hub-stack">
+  <div class="hub-panel">
+    <form method="post" action="{{ PROFILE_SETTINGS_ROUTE }}" class="hub-stack" style="--hub-gap: 1.1rem" data-testid="profile-settings-form">
+      {{ ui.banner(flash.profile) }}
+      {{ ui.banner(errors.form, "error") }}
+      <div class="hub-form-grid">
+        {{ ui.field("Username", "username", "profile", value=profile.username, error=errors.username, helper="Lowercase letters, numbers or underscores.", placeholder="alice_validator", autocomplete="username", required=True) }}
+        {{ ui.field("Display name", "display_name", "profile", value=profile.display_name, error=errors.display_name, placeholder="Alice Validator", autocomplete="name") }}
+      </div>
+      {{ ui.field("Bio", "bio", "profile", value=profile.bio, error=errors.bio, control="textarea", placeholder="Tell developers what you build on Xian.", rows="5") }}
+      <div class="hub-form-grid">
+        {{ ui.field("Website URL", "website_url", "profile", value=profile.website_url, error=errors.website_url, type="url", placeholder="https://example.com") }}
+        {{ ui.field("GitHub URL", "github_url", "profile", value=profile.github_url, error=errors.github_url, type="url", placeholder="https://github.com/alice") }}
+        {{ ui.field("Xian profile URL", "xian_profile_url", "profile", value=profile.xian_profile_url, error=errors.xian_profile_url, type="url", placeholder="https://xian.org/u/alice") }}
+      </div>
+      <div class="hub-row">
+        <button class="hub-button primary">Save profile</button>
+        {% if viewer.username %}{{ ui.link_button("View public profile", build_developer_profile_path(viewer.username)) }}{% endif %}
+      </div>
+    </form>
+  </div>
+  <div class="hub-panel" data-testid="email-section">
+    <div class="hub-stack" style="--hub-gap: .9rem; justify-items: start">
+      <h2 class="hub-subtitle">Email address</h2>
+      <p><b style="overflow-wrap: anywhere">{{ viewer.user.email }}</b> is {{ "confirmed" if email.confirmed else "not confirmed yet" }}. You log in with it, and others never see it.</p>
+      {% if settings.mail_problems %}
+      {{ account.mail_missing("Until then an address can't be confirmed or changed.", settings, viewer) }}
+      {% else %}
+      {% if email.awaited_address %}{{ account.send_confirmation("", email, PROFILE_SETTINGS_ROUTE, settings) }}{% endif %}
+      {{ account.mail_feedback(flash) }}
+      {{ ui.banner(mail_errors.form, "error", "mail-error") }}
+      <form method="post" action="{{ PROFILE_SETTINGS_ROUTE }}/email" class="hub-stack" style="--hub-gap: 1.1rem; width: 100%" data-testid="change-email-form">
+        <div class="hub-form-grid">
+          {{ ui.field("New email", "email", "email", value=new_email, error=mail_errors.email, type="email", autocomplete="email", required=True) }}
+          {{ ui.field("Current password", "password", "email", error=mail_errors.password, type="password", autocomplete="current-password", required=True) }}
+        </div>
+        <div class="hub-row"><button class="hub-button" data-busy="Sending…">Change address</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div></div>
+{% endblock %}

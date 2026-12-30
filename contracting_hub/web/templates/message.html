@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<div data-testid="page-message">
+  <div class="hub-empty">
+    <h1 class="hub-subtitle">{{ heading }}</h1>
+    <p>{{ body }}</p>
+    {{ ui.link_button(action_label, action_href, primary=True) }}
+  </div>
+</div>
+{% endblock %}

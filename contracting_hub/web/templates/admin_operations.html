@@ -1,0 +1,72 @@
+{% extends "admin.html" %}
+{% block admin %}
+{% call admin.section("Categories", "admin-category-manager", "People filter the contract list by these. One in use cannot be deleted.") %}
+{{ ui.banner(flash.categories) }}
+{{ ui.banner(errors.form or flash.categories_error, "error") }}
+<div class="hub-split">
+  <div>
+    {% for category in catalog_state.categories %}
+    <div class="hub-admin-row" data-testid="admin-category-row">
+      <div class="hub-item-main">
+        <div class="hub-row" style="gap: .3rem .75rem"><b>{{ category.name }}</b><code class="hub-mono hub-muted">{{ category.slug }}</code></div>
+        {% if category.description %}<p class="hub-muted">{{ category.description }}</p>{% endif %}
+        <div class="hub-meta"><span>{{ category.contract_count | count("linked contract") }}</span><span>Sort order {{ category.sort_order }}</span></div>
+      </div>
+      <div class="hub-actions">
+        <a href="{{ ADMIN_OPERATIONS_ROUTE }}?edit={{ category.category_id }}#category-form" class="hub-button small">Edit</a>
+        {% if category.can_delete %}{{ ui.confirm_button("Delete", "Delete " ~ category.name ~ "?", ADMIN_OPERATIONS_ROUTE ~ "/categories/" ~ category.category_id ~ "/delete", "Delete") }}{% endif %}
+      </div>
+    </div>
+    {% else %}
+    {{ ui.empty_state("No categories yet", "Create the first one so people can filter contracts.") }}
+    {% endfor %}
+  </div>
+  <form id="category-form" method="post" class="hub-stack" style="--hub-gap: 1rem" data-testid="admin-category-form">
+    <h3 class="hub-subtitle">{{ "Edit category" if editing else "Add category" }}</h3>
+    {{ ui.field("Name", "name", "category", value=form.name, error=errors.name, placeholder="DeFi") }}
+    {{ ui.field("Page address", "slug", "category", value=form.slug, error=errors.slug, placeholder="defi", helper="Lowercase letters, numbers, hyphens or underscores.") }}
+    {{ ui.field("Description", "description", "category", value=form.description, error=errors.description, control="textarea", rows="3") }}
+    {{ ui.field("Sort order", "sort_order", "category", value=form.sort_order, error=errors.sort_order, inputmode="numeric", placeholder="0", helper="Lower numbers come first.") }}
+    <div class="hub-row">
+      <button class="hub-button primary">{{ "Save category changes" if editing else "Create category" }}</button>
+      {% if editing %}{{ ui.link_button("Cancel", ADMIN_OPERATIONS_ROUTE) }}{% endif %}
+    </div>
+  </form>
+</div>
+{% endcall %}
+{% call admin.section("Featured contracts", "admin-featured-curation", "Featured contracts get their own list on the home page.") %}
+{{ ui.banner(flash.featured) }}
+{{ ui.banner(flash.featured_error, "error") }}
+<div>
+  {% for contract in catalog_state.featured_contracts %}
+  <div class="hub-admin-row" data-testid="admin-featured-contract-row">
+    <div class="hub-item-main">
+      <div class="hub-row" style="gap: .3rem .75rem">{{ admin.contract_name(contract.display_name, contract.edit_href, contract.contract_name, contract.status, contract.is_featured) }}</div>
+      <div class="hub-meta"><span>{{ contract.author_name }}</span><span>{{ contract.categories_label }}</span><span>{{ contract.latest_public_version }}</span></div>
+    </div>
+    <div class="hub-actions">
+      {% set action = ADMIN_OPERATIONS_ROUTE ~ "/featured/" ~ contract.slug %}
+      {{ admin.row_action("Remove spotlight", action, featured="no") if contract.is_featured else admin.row_action("Feature contract", action, featured="yes") }}
+    </div>
+  </div>
+  {% else %}
+  {{ ui.empty_state("No public contracts yet", "Publish a contract version first, then feature it here.") }}
+  {% endfor %}
+</div>
+{% endcall %}
+{% call admin.section("Audit log", "admin-audit-log", "The latest admin changes, newest first. Records cannot be edited.") %}
+<div>
+  {% for entry in catalog_state.audit_logs %}
+  <div class="hub-item-main hub-admin-entry" data-testid="admin-audit-log-row">
+    <div class="hub-row" style="gap: .3rem .75rem"><b>{{ entry.summary }}</b>{{ ui.badge(entry.action_label) }}</div>
+    <div class="hub-meta"><span>{{ entry.admin_label }}</span><span>{{ entry.created_at_label }}</span></div>
+    {% if entry.has_details %}
+    <details><summary>Show the recorded values</summary>{{ catalog.code_panel(entry.details_pretty_json, "json", entry.entity_type_label) }}</details>
+    {% endif %}
+  </div>
+  {% else %}
+  {{ ui.empty_state("No records yet", "Every admin change is recorded here.") }}
+  {% endfor %}
+</div>
+{% endcall %}
+{% endblock %}

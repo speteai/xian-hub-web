@@ -1,0 +1,70 @@
+{# What the pages about contracts share. #}
+
+{# One contract as a list row. The whole row opens the contract. #}
+{% macro contract_row(contract, version, note, test_id, author=None, status=None) %}
+<div class="hub-item" data-testid="{{ test_id }}">
+  <div class="hub-item-main">
+    <div class="hub-row" style="gap: .3rem .75rem">
+      <a href="{{ build_contract_detail_path(contract.slug) }}" class="hub-item-link">{{ contract.display_name }}</a>
+      <code class="hub-mono hub-muted">{{ contract.contract_name }}</code>
+      {% if contract.featured %}{{ ui.badge("Featured") }}{% endif %}
+      {% if status and status != "Published" %}{{ ui.badge(status, "warning") }}{% endif %}
+    </div>
+    <p class="hub-muted">{{ contract.short_summary }}</p>
+    <div class="hub-meta">
+      {% if author %}<span>{{ author }}</span>{% endif %}
+      <span>{{ icon("star", 14) }}{{ contract.star_count }}<span class="hub-visually-hidden"> stars</span></span>
+      {% if contract.rating_count %}<span>{{ rating(contract.average_rating, contract.rating_count) }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="hub-item-side"><span class="hub-chip mono outline">{{ version }}</span><span class="hub-small hub-muted">{{ note }}</span></div>
+</div>
+{% endmacro %}
+
+{# Code on ink: what it is on the left, what to do with it on the right. #}
+{% macro code_panel(code, language, summary, id=None) %}
+<div class="hub-code">
+  <div class="hub-code-bar">
+    <div class="hub-row">{{ summary }}</div>
+    <div class="hub-row" style="gap: .25rem">{{ caller() if caller is defined }}</div>
+  </div>
+  <div class="hub-code-scroll" tabindex="0" role="region" aria-label="{{ language | title }} code"><pre><code style="--digits: {{ code.count("\n") | string | length }}"{% if id %} id="{{ id }}"{% endif %}>{{ highlighted(code, language) }}</code></pre></div>
+</div>
+{% endmacro %}
+
+{# counts: error_count, warning_count and info_count #}
+{% macro lint_panel(status, summary, counts, findings) %}
+<div class="hub-panel hub-stack" style="--hub-gap: .7rem">
+  <div class="hub-row"><h2 class="hub-subtitle">Lint results</h2>{{ ui.badge(*(status | lint_badge)) }}</div>
+  <p class="hub-muted">{{ summary }}</p>
+  {% if findings %}
+  <div class="hub-meta"><span>{{ counts.error_count | count("error") }}</span><span>{{ counts.warning_count | count("warning") }}</span><span>{{ counts.info_count | count("info note") }}</span></div>
+  <div>
+    {% for finding in findings %}
+    <div class="hub-finding">
+      {{ ui.badge(*(finding.severity | severity_badge)) }}
+      <span class="hub-mono hub-muted">{{ finding_place(finding.line, finding.column) }}</span>
+      <p style="white-space: pre-wrap">{{ finding.message }}</p>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro diff_viewer(selected, previous, has_previous, added, removed, diff) %}
+{% if not has_previous %}
+{{ ui.empty_state("First public release", "Version " ~ selected ~ " has no earlier public version to compare with.") }}
+{% elif diff %}
+{% set summary %}<span class="hub-mono">{{ previous }} → {{ selected }}</span><span class="hub-added">+{{ added | count("line") }} added</span><span class="hub-removed">-{{ removed | count("line") }} removed</span>{% endset %}
+{{ code_panel(diff, "diff", summary) }}
+{% else %}
+{{ ui.empty_state("No source changes", "Versions " ~ previous ~ " and " ~ selected ~ " have the same source.") }}
+{% endif %}
+{% endmacro %}
+
+{% macro author_links(person) %}
+{% for label, href in [("Website", person.website_url), ("GitHub", person.github_url), ("Xian", person.xian_profile_url)] if href %}
+<a href="{{ href }}" target="_blank" rel="noopener noreferrer" class="hub-text-link">{{ label }}</a>
+{% endfor %}
+{% endmacro %}

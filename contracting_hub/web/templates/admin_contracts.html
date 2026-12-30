@@ -1,0 +1,54 @@
+{% extends "admin.html" %}
+{% block admin %}
+<div class="hub-stack" style="--hub-gap: 1rem" data-testid="admin-contract-filters">
+  <div class="hub-toolbar">
+    <nav class="hub-nav" aria-label="Contract status">
+      {% for tab in contracts.status_tabs %}
+      <a href="{{ tab.href }}"{% if tab.is_active %} aria-current="page"{% endif %}>{{ tab.label }}<span class="hub-count">{{ tab.count }}</span></a>
+      {% endfor %}
+    </nav>
+    {{ ui.link_button("New contract", ADMIN_CONTRACT_CREATE_ROUTE, "plus", primary=True, **{"data-testid": "admin-contract-create-trigger"}) }}
+  </div>
+  <form action="{{ ADMIN_CONTRACTS_ROUTE }}" class="hub-admin-search">
+    <div class="hub-search">
+      {{ icon("search", 19) }}
+      <input name="query" type="search" value="{{ contracts.query }}" placeholder="Search by name, author, tag or category" aria-label="Search contracts" autocomplete="off">
+      <button class="hub-button primary">Search</button>
+    </div>
+    <input type="hidden" name="status" value="{{ contracts.status_filter }}" data-idle="all">
+    <select id="admin-featured" name="featured" class="hub-control" aria-label="Featured state" autocomplete="off" data-submits data-idle="all">{{ ui.option_list([("all", "Featured or not"), ("featured", "Featured only"), ("not_featured", "Not featured")], contracts.featured_filter) }}</select>
+  </form>
+</div>
+{{ ui.banner(flash.contracts) }}
+{{ ui.banner(flash.contracts_error, "error") }}
+<div class="hub-stack" style="--hub-gap: .75rem" data-testid="admin-contract-results">
+  <p class="hub-small hub-muted">{{ contracts.total_results | count("contract") }}</p>
+  {% if contracts.results %}
+  <div class="hub-list">
+    {% for contract in contracts.results %}
+    {% set action = ADMIN_CONTRACTS_ROUTE ~ "/" ~ contract.slug %}
+    <div class="hub-admin-row" data-testid="admin-contract-row">
+      <div class="hub-item-main">
+        <div class="hub-row" style="gap: .3rem .75rem">{{ admin.contract_name(contract.display_name, contract.edit_href, contract.contract_name, contract.status, contract.featured) }}</div>
+        <p>{{ contract.short_summary }}</p>
+        <div class="hub-meta">
+          <span>{{ contract.author_name }}</span><span>{{ contract.category_names | join(", ") or "Uncategorized" }}</span>
+          <span>{{ contract.latest_public_version or "No public version yet" }}</span><span>Updated {{ contract.updated_at_label }}</span>
+        </div>
+        {% if not contract.public_detail_href %}<p class="hub-small hub-muted">{{ contract.action_hint }}</p>{% endif %}
+      </div>
+      <div class="hub-actions">
+        <a href="{{ contract.versions_href }}" class="hub-button small">Versions</a>
+        {% if contract.public_detail_href %}<a href="{{ contract.public_detail_href }}" class="hub-button small">Public page</a>{% endif %}
+        {% if contract.can_publish %}{{ admin.row_action("Publish", action ~ "/publish", next=here) }}{% endif %}
+        {% if contract.can_archive %}{{ admin.row_action("Archive", action ~ "/archive", next=here) }}{% endif %}
+        {% if contract.can_delete %}{{ ui.confirm_button("Delete", "Delete " ~ contract.display_name ~ "?", action ~ "/delete", "Delete", fields={"next": here}) }}{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  {% call ui.empty_state("No contracts found", empty_hint) %}{{ ui.link_button("Clear filters", ADMIN_CONTRACTS_ROUTE) }}{% endcall %}
+  {% endif %}
+</div>
+{% endblock %}

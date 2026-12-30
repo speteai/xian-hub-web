@@ -67,9 +67,8 @@ def test_an_account_changes_its_address_and_resets_its_password(
 
     # The open page of the first browser has lost its session.
     page.get_by_role("button", name="Save profile").click()
-    expect(page.locator('[data-testid="profile-settings-form"]')).to_contain_text(
-        "Authentication is required to update your profile."
-    )
+    expect(page.locator('[data-testid="login-form"]')).to_be_visible()
+    expect(page.get_by_role("status")).to_contain_text("Your session has ended. Log in again.")
     _log_in(other, live_server_url, "henry2@example.test", PASSWORD)
     expect(other.locator('[data-testid="login-form"]')).to_contain_text("invalid")
     _log_in(other, live_server_url, "henry2@example.test", NEW_PASSWORD)

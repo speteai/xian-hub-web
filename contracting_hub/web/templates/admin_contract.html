@@ -1,0 +1,21 @@
+{# One contract's details, versions or relations, with the way to the other two. #}
+{% extends "admin.html" %}
+{% block admin %}
+<div class="hub-stack" style="--hub-gap: 1.25rem">
+  {% if contract.contract_id %}
+  <div class="hub-toolbar">
+    <nav class="hub-nav" aria-label="Contract workspace">
+      {% for label, href in [("Details", build_admin_contract_edit_path(contract.slug)), ("Versions", build_admin_contract_versions_path(contract.slug)), ("Relations", build_admin_contract_relations_path(contract.slug))] %}
+      {% if href == path %}<span aria-current="page">{{ label }}</span>{% else %}<a href="{{ href }}">{{ label }}</a>{% endif %}
+      {% endfor %}
+    </nav>
+    {% if contract.public_detail_href %}{{ ui.link_button("View public page", contract.public_detail_href) }}{% endif %}
+  </div>
+  <div class="hub-meta">
+    <code class="hub-mono">{{ contract.contract_name }}</code>{{ ui.badge(*(status | status_badge)) }}
+    <span>Latest public version: {{ contract.latest_public_version or "No public version yet" }}</span>
+  </div>
+  {% endif %}
+  {% block workspace %}{% endblock %}
+</div>
+{% endblock %}
