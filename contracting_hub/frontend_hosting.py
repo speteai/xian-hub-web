@@ -92,14 +92,16 @@ class DynamicPageFallback:
 
 
 def with_catalog(app: ASGIApp, *, routes: Iterable[str]) -> ASGIApp:
-    """Resolve the API before the single-port frontend's catch-all static mount."""
-    from starlette.routing import Mount, Router
+    """Resolve the API and the sitemap before the single-port frontend's catch-all static mount."""
+    from starlette.routing import Mount, Route, Router
 
     from contracting_hub.api import api
+    from contracting_hub.sitemap import SITEMAP_ROUTE, sitemap
 
     return Router(
         routes=[
             Mount("/api/v1", app=api),
+            Route(SITEMAP_ROUTE, sitemap),
             Mount("/", app=DynamicPageFallback(app, routes=routes)),
         ]
     )

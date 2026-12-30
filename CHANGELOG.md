@@ -17,7 +17,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 ### Fixed
 
 - The sitemap uses the address in `CONTRACTING_HUB_PUBLIC_URL` instead of
-  `localhost`.
+  `localhost`. It lists every package and contract, and no longer the sign-in,
+  settings and admin pages. Without that address there is no sitemap.
 - The links to the API reference open it instead of a "Page not found" page.
 
 ## 0.5.0 - 2026-12-28

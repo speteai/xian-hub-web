@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 import pytest
@@ -14,6 +15,7 @@ from starlette.testclient import TestClient
 
 from contracting_hub import database
 from contracting_hub.app import app
+from contracting_hub.config import get_settings
 from contracting_hub.models import (
     Contract,
     ContractPackage,
@@ -25,6 +27,7 @@ from contracting_hub.services.contract_imports import import_contract_bundle_man
 
 BASE = "/api/v1/packages"
 PIN = BASE + "/market/releases/1.0.0"
+SITEMAPS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 
 
 @pytest.fixture
@@ -175,3 +178,41 @@ def test_legacy_release_keeps_its_sources_without_a_manifest(hub):
     assert client.get(PIN).json()["archive_available"] is False
     assert client.get(PIN + "/archive").status_code == 404
     assert client.get(PIN + "/contracts/con_pairs").status_code == 200
+
+
+def _sitemap(client) -> list[str]:
+    response = client.get("/sitemap.xml")
+    assert response.headers["content-type"] == "application/xml"
+    return [loc.text for loc in ElementTree.fromstring(response.content).iter(f"{SITEMAPS}loc")]
+
+
+def test_the_sitemap_lists_every_public_page_and_no_private_one(hub, monkeypatch):
+    client, engine = hub
+    monkeypatch.setenv("CONTRACTING_HUB_PUBLIC_URL", "https://hub.example.test")
+    listed = _sitemap(client)
+    assert listed[:4] == [
+        "https://hub.example.test/",
+        "https://hub.example.test/browse",
+        "https://hub.example.test/developers",
+        "https://hub.example.test/packages/market",
+    ]
+    assert sorted(listed[4:]) == [
+        "https://hub.example.test/contracts/market-pairs",
+        "https://hub.example.test/contracts/market-router",
+    ]
+
+    with Session(engine) as session:
+        session.exec(select(ContractPackage)).one().status = PublicationStatus.DRAFT
+        session.exec(
+            select(Contract).where(Contract.contract_name == "con_pairs")
+        ).one().status = PublicationStatus.DRAFT
+        session.commit()
+    assert _sitemap(client) == [*listed[:3], "https://hub.example.test/contracts/market-router"]
+
+
+def test_without_a_public_address_there_is_no_sitemap(hub, monkeypatch):
+    client, _ = hub
+    monkeypatch.setenv("CONTRACTING_HUB_ENV", "production")
+    monkeypatch.delenv("CONTRACTING_HUB_PUBLIC_URL", raising=False)
+    get_settings.cache_clear()
+    assert client.get("/sitemap.xml").status_code == 404
