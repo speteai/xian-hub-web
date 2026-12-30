@@ -71,3 +71,11 @@ jobs:
       - name: Run unit and integration tests
         working-directory: xian-hub-web
         run: uv run pytest -q tests/unit tests/integration
+
+      - name: Install Chromium
+        working-directory: xian-hub-web
+        run: uv run playwright install --with-deps chromium
+
+      - name: Run browser tests
+        working-directory: xian-hub-web
+        run: uv run pytest -q tests/e2e
