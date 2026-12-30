@@ -12,6 +12,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 ### Fixed
 
+- The sitemap uses the address in `CONTRACTING_HUB_PUBLIC_URL` instead of
+  `localhost`.
 - The links to the API reference open it instead of a "Page not found" page.
 
 ## 0.5.0 - 2026-12-28

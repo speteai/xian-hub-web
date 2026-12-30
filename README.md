@@ -113,7 +113,7 @@ route and says how to pin and verify a release.
 | `CONTRACTING_HUB_BOOTSTRAP_ADMIN_*` | optional credentials of a first admin |
 | `CONTRACTING_HUB_PLAYGROUND_URL` | the playground to link to; default `http://127.0.0.1:3210`, where the sibling playground's `npm run serve` listens |
 
-| `CONTRACTING_HUB_PUBLIC_URL` | address of this site for the links in mails, such as `https://hub.example.com`; required for mail in production |
+| `CONTRACTING_HUB_PUBLIC_URL` | address of this site for the links in mails and the sitemap, such as `https://hub.example.com`; required for mail in production |
 | `SMTP_HOST`, `SMTP_PORT` | mail server; the port is 587 by default |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | mail account, if the server asks for one |
 | `SMTP_USE_TLS` | `true` (default) switches to TLS with STARTTLS and refuses a server without it |
