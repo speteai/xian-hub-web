@@ -12,6 +12,13 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 ### Changed
 
+- The site no longer uses Reflex, and its badge is gone. The server renders every
+  page itself, so pages are smaller, work without JavaScript and need neither Node.js
+  nor a WebSocket. Start it with
+  `uv run uvicorn contracting_hub.app:app --port 8001`; the database stays as it is.
+- An unknown package, contract or developer answers with HTTP 404, and a filter,
+  a tab or a page of a list has its own address.
+- Failed sign-ins count per browser instead of per connection.
 - The catalog import no longer includes the XSC001 interface checker.
 
 ### Fixed

@@ -1,8 +1,6 @@
 # Read-Only Catalog API
 
-FastAPI runs in the Reflex backend process. Use the backend origin in development
-(default `http://127.0.0.1:8000`) or the same origin as the site in single-port
-mode. Forward `/api/v1/` to that process. The API needs no node or wallet.
+The API has the same origin as the website and needs no node or wallet.
 Open `/api/v1/docs` for interactive documentation or `/api/v1/openapi.json`
 for schemas.
 

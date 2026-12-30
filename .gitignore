@@ -1,6 +1,3 @@
-.web
-.states
-assets/external/
 *.db
 .venv/
 .env
@@ -9,8 +6,6 @@ assets/external/
 .ruff_cache/
 __pycache__/
 *.py[cod]
-.web/
-.reflex/
 dist/
 build/
 *.egg-info/
@@ -20,8 +15,6 @@ test-results/
 uploaded_files/
 uploads/
 .coverage
-frontend.zip
-backend.zip
 .ralph/
 specs/
 IMPLEMENTATION_PLAN.md
@@ -29,7 +22,6 @@ PROMPT.md
 scripts/
 .DS_Store
 graphify-out/
-reflex.lock/
 
 # Local quality reports and test overlays
 .metrics/

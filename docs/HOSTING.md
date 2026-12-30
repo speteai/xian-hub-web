@@ -1,41 +1,26 @@
 # Hosting
 
-How to serve Xian Hub in production, and why a plain static host is not enough.
+How to serve Xian Hub in production.
 
 ## Serving the App
 
-To generate static frontend files (routing and backend configuration are
-required separately):
+One process serves the website, its files and the catalog API. Run it behind an HTTPS
+reverse proxy:
 
 ```bash
-uv run reflex export --no-zip
+CONTRACTING_HUB_ENV=production uv run uvicorn contracting_hub.app:app --port 8001
 ```
 
-For supported production hosting, run the frontend and backend together behind
-an HTTPS reverse proxy with WebSocket forwarding:
-
-```bash
-uv run reflex run --env prod --single-port --frontend-port 8001 --backend-port 8001
-```
-
-The app's production adapter serves declared dynamic package, contract, developer and
-admin page documents with HTTP 200. It uses the existing page registry and
-canonical identifier rules; it does not rewrite response bodies or change
-authorization. Unknown routes/assets retain their error status, non-read methods
-retain their method handling, and JSON requests are not promoted to documents.
-HTTP 200 identifies a declared page route, not the existence of its database
-resource: an unknown contract slug or username still loads the client shell,
-which displays the application's not-found view.
-Absent or wildcard `Accept` permits HTML; a more specific HTML refusal wins.
-Responses vary on `Accept`, preserving existing cache variation.
-
-An export is a build artifact, not a complete hosting configuration. Reflex's
-plain static-file frontend server returns HTTP 404 for dynamic page paths even
-when the browser router renders them. If hosting exports separately, configure
-HTML document fallback only for the declared app routes, keep missing assets and
-unknown routes as errors, and connect the deployed backend/WebSocket endpoint.
-Use the single-port command above when that routing policy is not supplied by
-your host; a blanket fallback returning HTTP 200 for every path is unsuitable.
+- There is nothing to build. Templates, styles and fonts are part of the Python package.
+- The proxy needs no WebSocket forwarding. It must pass the `Host` header on, because the
+  hub compares it with the origin of a form that an older browser sends.
+- Set `CONTRACTING_HUB_ENV=production`. Browsers then send the session cookie over HTTPS
+  only, so signing in does not work over plain HTTP.
+- An unknown page, package, contract or developer answers with HTTP 404, and a database
+  that does not answer with HTTP 503.
+- Files below `/static/` carry their version in the address, so browsers keep them for a
+  year. Pages are never cached by a proxy.
+- Run one process. The sign-in limits live in its memory.
 
 ## Storage
 
@@ -87,11 +72,12 @@ before they add or change one. An administrator without a mailbox, such as the d
 
 ## Sign-In Limits
 
-Within 15 minutes an account accepts 10 failed sign-ins and a connection 20; after that
-the hub refuses without checking the password. Every registration and every use of the forms
-for addresses and passwords counts towards the 20 of its connection. In the same time an
+Within 15 minutes an account accepts 10 failed sign-ins and a browser 20; after that the
+hub refuses without checking the password. Every registration and every use of the forms
+for addresses and passwords counts towards the 20 of its browser. In the same time an
 account and an address get at most three mails of each kind. The counters live in the backend
 process, so a restart clears them and several backend processes count separately. Anyone who knows
-an email address can use up its attempts; open sessions stay signed in. Limit the
-new connections per address in the reverse proxy: a page sends all its actions over one
-WebSocket, so a limit on requests does not see them.
+an email address can use up its attempts; open sessions stay signed in.
+
+A cookie marks the browser, and whoever deletes it starts again at zero. Limit the `POST`
+requests per address in the reverse proxy as well; only forms use them.

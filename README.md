@@ -16,7 +16,7 @@ release.
 
 ```mermaid
 flowchart LR
-  Developer["Visitor or admin"] --> UI["Reflex web UI"]
+  Developer["Visitor or admin"] --> UI["Website"]
   UI --> Services["Domain services"]
   API["Read-only catalog API"] --> Services
   Services --> Repositories["Repositories"]
@@ -48,7 +48,7 @@ You need Python 3.14 and [`uv`](https://docs.astral.sh/uv/).
 uv sync --extra dev
 cp .env.example .env
 uv run alembic upgrade head       # create or migrate the database
-uv run reflex run                 # http://localhost:3000
+uv run uvicorn contracting_hub.app:app --reload --port 3000   # http://localhost:3000
 ```
 
 Mails appear in the terminal until you set a mail server. Open the link from there to
@@ -93,10 +93,10 @@ admin workspace only for drafts, emergencies and temporary reviews.
 
 ## Catalog API
 
-The API runs in the same backend process and needs no node or wallet:
+The API runs in the same process as the website and needs no node or wallet:
 
 ```bash
-hub=http://127.0.0.1:8000
+hub=http://127.0.0.1:3000
 curl -fsSG "$hub/api/v1/packages" --data-urlencode 'query=con_pairs'
 curl -fsS "$hub/api/v1/packages/xian-dex"
 ```
@@ -112,7 +112,6 @@ route and says how to pin and verify a release.
 | `CONTRACTING_HUB_DB_PATH` | path of the SQLite file |
 | `CONTRACTING_HUB_BOOTSTRAP_ADMIN_*` | optional credentials of a first admin |
 | `CONTRACTING_HUB_PLAYGROUND_URL` | the playground to link to; default `http://127.0.0.1:3210`, where the sibling playground's `npm run serve` listens |
-
 | `CONTRACTING_HUB_PUBLIC_URL` | address of this site for the links in mails and the sitemap, such as `https://hub.example.com`; production has neither without it |
 | `SMTP_HOST`, `SMTP_PORT` | mail server; the port is 587 by default |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | mail account, if the server asks for one |
@@ -128,15 +127,15 @@ over the dotenv file; without it, it reads the process environment.
 
 ## Hosting
 
-Run frontend and backend together, behind an HTTPS reverse proxy that forwards WebSockets:
+One process serves the website, its files and the API. Put it behind an HTTPS reverse
+proxy:
 
 ```bash
-uv run reflex run --env prod --single-port --frontend-port 8001 --backend-port 8001
+CONTRACTING_HUB_ENV=production uv run uvicorn contracting_hub.app:app --port 8001
 ```
 
-Keep the SQLite database on persistent storage and back it up. A static export alone is
-not a working site; [docs/HOSTING.md](docs/HOSTING.md) explains why, and covers routing,
-storage, mail and sign-in limits.
+Keep the SQLite database on persistent storage and back it up.
+[docs/HOSTING.md](docs/HOSTING.md) covers the proxy, storage, mail and sign-in limits.
 
 ## Principles
 
@@ -148,23 +147,26 @@ storage, mail and sign-in limits.
   categories.
 - **One set of rules.** Imports use the shared linter and the native IR validator for
   `xian_vm_v2`.
-- **Own sign-in, no Reflex Enterprise.** Sessions use email, password and secure cookies,
+- **Plain pages.** The server renders every page from a template. There is no build step
+  and no frontend framework; `hub.js` only adds what a page can't do alone, such as
+  copying code.
+- **Own sign-in.** Sessions use email, password and secure cookies,
   without an outside identity provider.
 - **Ratings need an address.** The service layer refuses stars and ratings of an account
   until its email address is confirmed.
-- **Layered code.** `pages/` and `states/` run the UI, `services/` hold the logic,
+- **Layered code.** `web/` answers requests, `services/` hold the logic,
   `repositories/` the data access, and `integrations/` the outside tools.
 
 ## Key Directories
 
-- `contracting_hub/` — the Reflex app; its [README](contracting_hub/README.md) describes
+- `contracting_hub/` — the application; its [README](contracting_hub/README.md) describes
   each layer
-  - `pages/`, `components/`, `states/` — the UI
+  - `app.py` — puts the website and the catalog API on one port
+  - `web/` — pages, templates, `hub.css` with the design tokens, `hub.js` and the fonts
   - `services/`, `repositories/`, `models/` — logic, data access and schema
-  - `api.py`, `frontend_hosting.py` — catalog API and production routing
-  - `integrations/`, `admin/`, `utils/` — adapters, admin workspace and helpers
+  - `api.py` — the catalog API
+  - `integrations/`, `utils/` — adapters and helpers
 - `migrations/` — Alembic migrations
-- `assets/` — `hub.css` with the design tokens, self-hosted fonts and the favicon
 - `tests/` — `unit/`, `integration/` and `e2e/` (Playwright)
 - `docs/` — catalog model, API and hosting
 
@@ -179,7 +181,7 @@ uv run pytest -x -q --timeout=30 tests/integration
 uv run pytest --cov=contracting_hub --cov-report=term-missing --cov-fail-under=80
 ```
 
-The browser tests need Chromium. Stop the dev server first, because both use `.web`:
+The browser tests need Chromium:
 
 ```bash
 uv run playwright install chromium
@@ -190,7 +192,7 @@ uv run pytest -x -q --timeout=30 tests/e2e
 
 `CHANGELOG.md` sets the next version and becomes the release notes. Pushing a
 `vX.Y.Z` tag runs the release workflow. It checks that `pyproject.toml` matches
-the tag, runs Ruff, the unit tests and a Reflex export, builds the Python distributions,
+the tag, runs Ruff, the unit and the integration tests, builds the Python distributions,
 and creates the GitHub Release with them.
 
 ## Related Docs

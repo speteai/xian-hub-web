@@ -43,11 +43,6 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: "24"
-
       - name: Install uv
         uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
 
@@ -76,7 +71,3 @@ jobs:
       - name: Run unit and integration tests
         working-directory: xian-hub-web
         run: uv run pytest -q tests/unit tests/integration
-
-      - name: Export Reflex app
-        working-directory: xian-hub-web
-        run: uv run reflex export --no-zip
